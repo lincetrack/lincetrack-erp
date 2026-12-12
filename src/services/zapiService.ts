@@ -23,10 +23,14 @@ export const zapiService = {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({
-          phone: formattedPhone,
+          recipient: {
+            identifier: formattedPhone,
+          },
           content: {
-            type: 'text',
-            text: text,
+            type: 'TEXT',
+            body: {
+              message: text,
+            },
           },
         }),
       })
