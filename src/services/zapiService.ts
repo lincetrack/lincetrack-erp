@@ -24,7 +24,10 @@ export const zapiService = {
         headers: getHeaders(),
         body: JSON.stringify({
           phone: formattedPhone,
-          message: text,
+          content: {
+            type: 'text',
+            text: text,
+          },
         }),
       })
 
