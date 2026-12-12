@@ -164,9 +164,8 @@ export default function ConfiguracoesPage() {
                     Para ativar o envio de cobranças via WhatsApp, configure as variaveis de ambiente na Vercel:
                   </p>
                   <div className="mt-3 bg-gray-800 text-green-400 p-3 rounded text-xs font-mono space-y-1">
-                    <p>ZAPI_INSTANCE_ID=seu_instance_id</p>
+                    <p>ZAPI_CHANNEL_ID=seu_id_canal</p>
                     <p>ZAPI_TOKEN=seu_token</p>
-                    <p>ZAPI_CLIENT_TOKEN=seu_client_token</p>
                   </div>
                   <p className="text-yellow-700 text-sm mt-3">
                     Essas credenciais estao no painel da Z-API apos criar sua instancia.
@@ -242,7 +241,7 @@ export default function ConfiguracoesPage() {
               </div>
             </div>
             <p className="text-xs text-gray-400 mt-4">
-              Configure <code>ZAPI_INSTANCE_ID</code>, <code>ZAPI_TOKEN</code> e <code>ZAPI_CLIENT_TOKEN</code> nas variaveis de ambiente da Vercel.
+              Configure <code>ZAPI_CHANNEL_ID</code> e <code>ZAPI_TOKEN</code> nas variaveis de ambiente da Vercel.
             </p>
           </div>
         </div>
