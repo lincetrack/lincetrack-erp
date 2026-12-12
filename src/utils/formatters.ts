@@ -30,9 +30,14 @@ export const formatCNPJ = (cnpj: string): string => {
 export const generateWhatsappLink = (phone: string, customerName: string, dueDate: string, valor: number): string => {
   const [year, month] = dueDate.split('-');
   const period = `${month}/${year}`;
-  const valorFormatado = formatCurrency(valor);
+  const message = generateBillingMessage(customerName, period, valor);
+  const cleanPhone = phone.replace(/\D/g, '');
+  return `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(message)}`;
+};
 
-  const message = `Olá, ${customerName}! Tudo bem? 😊
+export const generateBillingMessage = (customerName: string, period: string, valor: number): string => {
+  const valorFormatado = formatCurrency(valor);
+  return `Olá, ${customerName}! Tudo bem? 😊
 
 Passando para lembrar, que a mensalidade do serviço de rastreamento veicular da Lince Track referente ao período [${period}] está disponível para pagamento.
 
@@ -51,7 +56,25 @@ Se precisar de qualquer ajuda ou tiver alguma dúvida, estamos à disposição!
 Agradecemos pela parceria e confiança em nossos serviços.
 Atenciosamente,
 *Equipe Lince Track*`;
+};
 
-  const cleanPhone = phone.replace(/\D/g, '');
-  return `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(message)}`;
+export const generateOverdueMessage = (customerName: string, period: string, valor: number): string => {
+  const valorFormatado = formatCurrency(valor);
+  return `Olá, ${customerName}! Consta em aberto a mensalidade do serviço de rastreamento veicular da Lince Track referente ao período [${period}].
+
+*Valor: ${valorFormatado}*
+
+Para facilitar, estou enviando o nosso pix.
+
+*CHAVE PIX CNPJ: 63.061.943/0001-44*
+
+Caso necessite de boleto por gentileza nos solicitar o envio.
+
+Se o pagamento já foi realizado, pedimos a gentileza de nos encaminhar o comprovante.
+
+Se precisar de qualquer ajuda ou tiver alguma dúvida, estamos à disposição!
+
+Agradecemos pela parceria e confiança em nossos serviços.
+Atenciosamente,
+*Equipe Lince Track*`;
 };

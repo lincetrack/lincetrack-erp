@@ -11,6 +11,7 @@ const menuItems = [
   { name: 'Aniversariantes', path: '/aniversariantes', icon: '🎂' },
   { name: 'Propostas', path: '/propostas', icon: '📋' },
   { name: 'Relatórios', path: '/relatorios', icon: '📈' },
+  { name: 'Configurações', path: '/configuracoes', icon: '⚙️' },
 ]
 
 export default function Sidebar() {

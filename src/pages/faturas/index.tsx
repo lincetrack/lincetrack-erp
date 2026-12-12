@@ -34,7 +34,10 @@ export default function FaturasPage() {
     observacoes: ''
   })
   const [notification, setNotification] = useState<string | null>(null)
+  const [notificationType, setNotificationType] = useState<'success' | 'error'>('success')
   const [loading, setLoading] = useState(true)
+  const [sendingApiId, setSendingApiId] = useState<string | null>(null)
+  const [batchSending, setBatchSending] = useState(false)
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('')
@@ -68,9 +71,53 @@ export default function FaturasPage() {
     }
   }
 
-  const showNotification = (message: string) => {
+  const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
+    setNotificationType(type)
     setNotification(message)
-    setTimeout(() => setNotification(null), 3000)
+    setTimeout(() => setNotification(null), 4000)
+  }
+
+  const handleSendViaApi = async (fatura: Fatura, tipo: 'cobranca' | 'recobranca') => {
+    setSendingApiId(fatura.id)
+    try {
+      const response = await fetch('/api/whatsapp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ faturaId: fatura.id, tipo }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Erro ao enviar')
+      await loadData()
+      showNotification(`Mensagem enviada para ${fatura.cliente_nome}!`)
+    } catch (error) {
+      showNotification(
+        `Erro: ${error instanceof Error ? error.message : 'Falha no envio'}`,
+        'error'
+      )
+    } finally {
+      setSendingApiId(null)
+    }
+  }
+
+  const handleBatchSendToday = async () => {
+    setBatchSending(true)
+    try {
+      const response = await fetch('/api/whatsapp/batch-today', { method: 'POST' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Erro ao disparar cobranças')
+      await loadData()
+      const msg = data.sent === 0
+        ? data.message || 'Nenhuma fatura para enviar hoje'
+        : `${data.sent} mensagem(ns) enviada(s)${data.failed > 0 ? ` | ${data.failed} com erro` : ''}`
+      showNotification(msg, data.failed > 0 ? 'error' : 'success')
+    } catch (error) {
+      showNotification(
+        `Erro: ${error instanceof Error ? error.message : 'Falha no disparo'}`,
+        'error'
+      )
+    } finally {
+      setBatchSending(false)
+    }
   }
 
   const generateInvoices = async () => {
@@ -293,8 +340,10 @@ export default function FaturasPage() {
       <div className="space-y-6">
         {/* Notificação */}
         {notification && (
-          <div className="fixed top-4 right-4 bg-green-600 text-white px-4 py-3 rounded-lg shadow-lg z-50 animate-bounce">
-            ✓ {notification}
+          <div className={`fixed top-4 right-4 text-white px-4 py-3 rounded-lg shadow-lg z-50 ${
+            notificationType === 'error' ? 'bg-red-600' : 'bg-green-600 animate-bounce'
+          }`}>
+            {notificationType === 'error' ? '⚠️' : '✓'} {notification}
           </div>
         )}
 
@@ -336,6 +385,14 @@ export default function FaturasPage() {
               className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors"
             >
               🔄 Gerar Faturas
+            </button>
+            <button
+              onClick={handleBatchSendToday}
+              disabled={batchSending}
+              className="bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors"
+              title="Envia via WhatsApp para todas as faturas com vencimento hoje ainda não enviadas"
+            >
+              {batchSending ? '⏳ Enviando...' : '📲 Disparar Cobranças'}
             </button>
           </div>
         </div>
@@ -512,9 +569,21 @@ export default function FaturasPage() {
                       <td className="px-6 py-4 whitespace-nowrap text-center print:hidden">
                         <div className="flex justify-center gap-2">
                           <button
+                            onClick={() => handleSendViaApi(fatura, fatura.status === 'atrasado' ? 'recobranca' : 'cobranca')}
+                            disabled={sendingApiId === fatura.id}
+                            className={`p-2 rounded text-white transition-colors ${
+                              fatura.status === 'atrasado'
+                                ? 'bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300'
+                                : 'bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400'
+                            }`}
+                            title={fatura.status === 'atrasado' ? 'Enviar Recobrança via API' : 'Enviar Cobrança via API'}
+                          >
+                            {sendingApiId === fatura.id ? '⏳' : '📲'}
+                          </button>
+                          <button
                             onClick={() => handleSendWhatsapp(fatura)}
                             className="bg-green-600 p-2 rounded text-white hover:bg-green-700 transition-colors"
-                            title="Enviar WhatsApp"
+                            title="Abrir WhatsApp manualmente"
                           >
                             💬
                           </button>
