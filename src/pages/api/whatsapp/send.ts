@@ -54,7 +54,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Envia segunda mensagem com CNPJ para facilitar o Pix
   await new Promise(resolve => setTimeout(resolve, 2000))
-  await zapiService.sendMessage(destination, 'Chave Pix (CNPJ): 63.061.943/0001-44')
+  await zapiService.sendMessage(destination, '63.061.943/0001-44')
 
   await supabase
     .from('faturas')

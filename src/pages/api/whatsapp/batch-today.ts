@@ -59,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (result.success) {
       // Envia segunda mensagem com CNPJ para facilitar o Pix
       await sleep(2000)
-      await zapiService.sendMessage(destination, 'Chave Pix (CNPJ): 63.061.943/0001-44')
+      await zapiService.sendMessage(destination, '63.061.943/0001-44')
       await supabase.from('faturas').update({ enviado_whatsapp: true }).eq('id', fatura.id)
       results.sent++
     } else {
