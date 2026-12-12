@@ -23,6 +23,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (faturaError || !fatura) return res.status(404).json({ error: 'Fatura não encontrada' })
 
+  if (fatura.status === 'pago') {
+    return res.status(400).json({ error: 'Fatura já está paga. Envio cancelado.' })
+  }
+
   const { data: cliente } = await supabase
     .from('clientes')
     .select('telefone')

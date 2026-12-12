@@ -568,25 +568,29 @@ export default function FaturasPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center print:hidden">
                         <div className="flex justify-center gap-2">
-                          <button
-                            onClick={() => handleSendViaApi(fatura, fatura.status === 'atrasado' ? 'recobranca' : 'cobranca')}
-                            disabled={sendingApiId === fatura.id}
-                            className={`p-2 rounded text-white transition-colors ${
-                              fatura.status === 'atrasado'
-                                ? 'bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300'
-                                : 'bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400'
-                            }`}
-                            title={fatura.status === 'atrasado' ? 'Enviar Recobrança via API' : 'Enviar Cobrança via API'}
-                          >
-                            {sendingApiId === fatura.id ? '⏳' : '📲'}
-                          </button>
-                          <button
-                            onClick={() => handleSendWhatsapp(fatura)}
-                            className="bg-green-600 p-2 rounded text-white hover:bg-green-700 transition-colors"
-                            title="Abrir WhatsApp manualmente"
-                          >
-                            💬
-                          </button>
+                          {fatura.status !== 'pago' && (
+                            <button
+                              onClick={() => handleSendViaApi(fatura, fatura.status === 'atrasado' ? 'recobranca' : 'cobranca')}
+                              disabled={sendingApiId === fatura.id}
+                              className={`p-2 rounded text-white transition-colors ${
+                                fatura.status === 'atrasado'
+                                  ? 'bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300'
+                                  : 'bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400'
+                              }`}
+                              title={fatura.status === 'atrasado' ? 'Enviar Recobrança via API' : 'Enviar Cobrança via API'}
+                            >
+                              {sendingApiId === fatura.id ? '⏳' : '📲'}
+                            </button>
+                          )}
+                          {fatura.status !== 'pago' && (
+                            <button
+                              onClick={() => handleSendWhatsapp(fatura)}
+                              className="bg-green-600 p-2 rounded text-white hover:bg-green-700 transition-colors"
+                              title="Abrir WhatsApp manualmente"
+                            >
+                              💬
+                            </button>
+                          )}
                           <button
                             onClick={() => handlePrintInvoice(fatura)}
                             className="bg-blue-600 p-2 rounded text-white hover:bg-blue-700 transition-colors"
