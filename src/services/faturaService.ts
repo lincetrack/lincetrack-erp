@@ -130,11 +130,44 @@ export const faturaService = {
     }
   },
 
-  // Toggle status: pago→pendente | pendente→pago | atrasado→pago
-  async toggleStatus(id: string): Promise<Fatura> {
+  // Marcar fatura como paga, registrando a data do pagamento (YYYY-MM-DD)
+  async marcarPago(id: string, dataPagamento: string): Promise<Fatura> {
+    const { data, error } = await supabase
+      .from('faturas')
+      .update({ status: 'pago', data_pagamento: dataPagamento })
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (error) {
+      console.error('Erro ao marcar fatura como paga:', error)
+      throw error
+    }
+
+    return data
+  },
+
+  // Voltar fatura para pendente (ou atrasado se já vencida). Bloqueia se houver NFS-e ativa.
+  async marcarPendente(id: string): Promise<Fatura> {
+    const { data: notas, error: notasError } = await supabase
+      .from('nfses')
+      .select('id')
+      .eq('fatura_id', id)
+      .in('situacao', ['processando', 'emitida'])
+      .limit(1)
+
+    if (notasError) {
+      console.error('Erro ao verificar NFS-e da fatura:', notasError)
+      throw notasError
+    }
+
+    if (notas && notas.length > 0) {
+      throw new Error('Esta fatura possui NFS-e emitida. Cancele a nota antes de voltar a fatura para pendente.')
+    }
+
     const { data: fatura, error: fetchError } = await supabase
       .from('faturas')
-      .select('status')
+      .select('data_vencimento')
       .eq('id', id)
       .single()
 
@@ -143,16 +176,18 @@ export const faturaService = {
       throw fetchError
     }
 
-    const newStatus = fatura.status === 'pago' ? 'pendente' : 'pago'
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    const novoStatus = fatura.data_vencimento < today ? 'atrasado' : 'pendente'
+
     const { data, error } = await supabase
       .from('faturas')
-      .update({ status: newStatus })
+      .update({ status: novoStatus, data_pagamento: null })
       .eq('id', id)
       .select()
       .single()
 
     if (error) {
-      console.error('Erro ao atualizar status:', error)
+      console.error('Erro ao voltar fatura para pendente:', error)
       throw error
     }
 

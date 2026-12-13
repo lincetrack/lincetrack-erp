@@ -116,3 +116,8 @@ Agradecemos pela parceria e confiança em nossos serviços.
 Atenciosamente,
 *Equipe Lince Track*`;
 };
+
+// Data de hoje (YYYY-MM-DD) no fuso America/Sao_Paulo
+export function hojeSaoPaulo(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+}

@@ -25,6 +25,9 @@ export interface Cliente {
   cidade: string
   estado: string
   cep?: string
+  numero?: string | null
+  complemento?: string | null
+  codigo_ibge?: string | null
   valor_mensalidade: number
   dia_vencimento: string
   ativo: boolean
@@ -46,6 +49,7 @@ export interface Fatura {
   quantidade_veiculos: number
   data_vencimento: string
   data_emissao: string
+  data_pagamento?: string | null
   status: 'pendente' | 'pago' | 'atrasado'
   enviado_whatsapp: boolean
   observacoes?: string
@@ -125,6 +129,93 @@ export interface PropostaComercial {
   status: 'pendente' | 'enviada' | 'aprovada' | 'recusada'
   data_validade: string
 
+  created_at: string
+  updated_at: string
+}
+
+// =====================================================
+// NFS-e
+// =====================================================
+export type AmbienteNfse = 'producao_restrita' | 'producao'
+export type SituacaoNfse = 'processando' | 'emitida' | 'rejeitada' | 'cancelada'
+
+export interface NfseServico {
+  id: string
+  nome: string
+  ctrib_nac: string
+  item_lc116: string | null
+  ctrib_mun: string | null
+  nbs: string | null
+  descricao_padrao: string | null
+  aliquota_iss: number | null
+  iss_retido: boolean
+  ativo: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface NfseConfig {
+  id: number
+  ambiente: AmbienteNfse
+  prestador_cnpj: string | null
+  prestador_razao_social: string | null
+  prestador_im: string | null
+  prestador_codigo_ibge: string
+  prestador_telefone: string | null
+  prestador_email: string | null
+  op_simples_nacional: number
+  reg_apuracao_sn: number
+  reg_especial_trib: number
+  aliquota_simples_nacional: number | null
+  trib_aprox_federal: number | null
+  trib_aprox_estadual: number | null
+  trib_aprox_municipal: number | null
+  serie_dps: string
+  proximo_numero_dps: number
+  servico_padrao_id: string | null
+  modelo_descricao: string
+  competencia_base: 'vencimento' | 'pagamento'
+  cert_titular: string | null
+  cert_cnpj: string | null
+  cert_validade: string | null
+  updated_at: string
+}
+
+export interface NfseErro {
+  codigo?: string
+  descricao?: string
+  [key: string]: unknown
+}
+
+export interface Nfse {
+  id: string
+  fatura_id: string
+  cliente_id: string
+  servico_id: string | null
+  ambiente: AmbienteNfse
+  serie: string
+  numero_dps: number
+  id_dps: string
+  chave_acesso: string | null
+  numero_nfse: string | null
+  situacao: SituacaoNfse
+  competencia: string
+  data_emissao: string | null
+  valor_servico: number
+  aliquota_iss: number | null
+  valor_iss: number | null
+  tomador_documento: string
+  tomador_nome: string
+  descricao: string | null
+  erros: NfseErro[] | null
+  xml_dps: string | null
+  xml_nfse: string | null
+  xml_evento_cancelamento: string | null
+  pdf_path: string | null
+  motivo_cancelamento: string | null
+  emitido_por: string | null
+  cancelado_por: string | null
+  cancelado_em: string | null
   created_at: string
   updated_at: string
 }

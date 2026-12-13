@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import { gerarDanfse } from './danfse'
+import { montarDps } from './dps'
+import { dadosExemplo } from './fixtures'
+
+const chave = '4'.repeat(50)
+const nfse = (dps: string) =>
+  `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${chave}"><xLocEmi>Maringá</xLocEmi><nNFSe>1</nNFSe><dhProc>2026-12-13T12:00:00-03:00</dhProc><emit><CNPJ>63061943000144</CNPJ><xNome>Lince</xNome><enderNac><xLgr>Rua</xLgr><nro>1</nro><xBairro>B</xBairro><cMun>4115200</cMun><UF>PR</UF><CEP>87000000</CEP></enderNac></emit><valores><vLiq>89.90</vLiq></valores>${dps}</infNFSe></NFSe>`
+
+describe('DANFSe', () => {
+  it('gera PDF de uma página a partir do XML da NFS-e', async () => {
+    const pdf = await gerarDanfse(nfse(montarDps(dadosExemplo()).xml))
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(pdf.length).toBeLessThan(100_000)
+  })
+
+  it('recusa XML sem infNFSe', async () => {
+    await expect(gerarDanfse('<x/>')).rejects.toThrow(/infNFSe/)
+  })
+})

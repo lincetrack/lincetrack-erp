@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import MainLayout from '@/components/Layout/MainLayout'
 import { apiFetch } from '@/lib/apiFetch'
 import AutomacaoCobrancaCard from '@/components/Configuracoes/AutomacaoCobrancaCard'
@@ -251,6 +252,25 @@ export default function ConfiguracoesPage() {
 
         {/* Card Cobranca Automatica */}
         <AutomacaoCobrancaCard />
+
+        {/* Card Fiscal / NFS-e */}
+        <div className="bg-white rounded-lg shadow-md overflow-hidden">
+          <div className="px-6 py-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-2xl">🧾</span>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-800">Fiscal / NFS-e</h2>
+                <p className="text-sm text-gray-500">Prestador, certificado digital, serviço e emissão de notas</p>
+              </div>
+            </div>
+            <Link
+              href="/configuracoes/fiscal"
+              className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors text-sm whitespace-nowrap"
+            >
+              Configurar
+            </Link>
+          </div>
+        </div>
 
         {/* Card Informacoes do Sistema */}
         <div className="bg-white rounded-lg shadow-md overflow-hidden">

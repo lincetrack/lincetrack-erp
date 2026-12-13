@@ -4,6 +4,8 @@ import { Cliente, Veiculo } from '@/types'
 import { formatCurrency, formatPhone, formatCNPJ } from '@/utils/formatters'
 import { clienteService } from '@/services/clienteService'
 import { veiculoService } from '@/services/veiculoService'
+import { useViaCep } from '@/hooks/useViaCep'
+import { CamposEnderecoNfse, AvisoDocumento } from '@/components/Clientes/CamposEnderecoNfse'
 
 export default function ClientesPage() {
   const [clientes, setClientes] = useState<Cliente[]>([])
@@ -31,6 +33,13 @@ export default function ClientesPage() {
     veiculos: [],
     ativo: true
   })
+
+  const cepEdicao = useViaCep(editingCliente || {}, (patch) =>
+    setEditingCliente((prev) => (prev ? { ...prev, ...patch } : prev))
+  )
+  const cepNovo = useViaCep(newCliente, (patch) =>
+    setNewCliente((prev) => ({ ...prev, ...patch }))
+  )
 
   const estados = [
     'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA',
@@ -372,6 +381,7 @@ export default function ClientesPage() {
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="000.000.000-00 ou 00.000.000/0000-00"
                   />
+                  <AvisoDocumento documento={editingCliente.cnpj} />
                 </div>
 
                 <div>
@@ -501,7 +511,11 @@ export default function ClientesPage() {
                   <input
                     type="text"
                     value={editingCliente.cep || ''}
-                    onChange={(e) => setEditingCliente({ ...editingCliente, cep: e.target.value })}
+                    onChange={(e) => {
+                    setEditingCliente({ ...editingCliente, cep: e.target.value })
+                    cepEdicao.buscar(e.target.value)
+                  }}
+                  onBlur={(e) => cepEdicao.buscar(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="00000-000"
                   />
@@ -533,6 +547,13 @@ export default function ClientesPage() {
                     ))}
                   </select>
                 </div>
+
+              <CamposEnderecoNfse
+                form={editingCliente}
+                onChange={(patch) => setEditingCliente((prev: any) => ({ ...prev, ...patch }))}
+                mensagemCep={cepEdicao.mensagem}
+                buscandoCep={cepEdicao.buscando}
+              />
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -781,6 +802,7 @@ export default function ClientesPage() {
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="000.000.000-00 ou 00.000.000/0000-00"
                   />
+                  <AvisoDocumento documento={newCliente.cnpj} />
                 </div>
 
                 <div>
@@ -910,7 +932,11 @@ export default function ClientesPage() {
                 <input
                   type="text"
                   value={newCliente.cep}
-                  onChange={(e) => setNewCliente({ ...newCliente, cep: e.target.value })}
+                  onChange={(e) => {
+                    setNewCliente({ ...newCliente, cep: e.target.value })
+                    cepNovo.buscar(e.target.value)
+                  }}
+                  onBlur={(e) => cepNovo.buscar(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   placeholder="00000-000"
                 />
@@ -942,6 +968,13 @@ export default function ClientesPage() {
                   ))}
                 </select>
               </div>
+
+              <CamposEnderecoNfse
+                form={newCliente}
+                onChange={(patch) => setNewCliente((prev: any) => ({ ...prev, ...patch }))}
+                mensagemCep={cepNovo.mensagem}
+                buscandoCep={cepNovo.buscando}
+              />
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
