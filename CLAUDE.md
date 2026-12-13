@@ -124,6 +124,7 @@ npm install          # Instalar dependências
 npm run dev          # Servidor de desenvolvimento (porta 3000)
 npm run build        # Build de produção
 npm run lint         # ESLint
+npm test             # Testes (vitest) — módulo NFS-e e utilitários
 ```
 
 ---

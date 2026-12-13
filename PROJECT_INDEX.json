@@ -1,73 +1,205 @@
 {
-  "project": "lince-track-erp",
-  "generated": "2026-12-13",
-  "stack": ["next@14.2.35 (pages router)", "react@18", "typescript@5", "supabase", "tailwindcss@3", "vercel"],
-  "pathAlias": { "@/*": "src/*" },
-  "entryPoints": {
-    "app": "src/pages/_app.tsx",
-    "home": "src/pages/index.tsx",
-    "routes": {
-      "/login": "src/pages/login.tsx",
-      "/dashboard": "src/pages/dashboard/index.tsx",
-      "/clientes": "src/pages/clientes/index.tsx",
-      "/faturas": "src/pages/faturas/index.tsx",
-      "/despesas": "src/pages/despesas/index.tsx",
-      "/propostas": "src/pages/propostas/index.tsx",
-      "/contratos": "src/pages/contratos/index.tsx",
-      "/relatorios": "src/pages/relatorios/index.tsx",
-      "/aniversariantes": "src/pages/aniversariantes/index.tsx",
-      "/configuracoes": "src/pages/configuracoes/index.tsx",
-      "/whatsapp-logs": "src/pages/whatsapp-logs/index.tsx",
-      "/vendas": "src/pages/vendas/index.tsx (stub)",
-      "/produtos": "src/pages/produtos/index.tsx (stub)",
-      "/estoque": "src/pages/estoque/index.tsx (stub)"
-    },
-    "api": {
-      "/api/cron/cobranca-automatica": { "methods": ["GET", "POST"], "auth": "CRON_SECRET", "trigger": "pg_cron */2 11-14 * * *" },
-      "/api/whatsapp/send": { "methods": ["POST"], "auth": "requireUser" },
-      "/api/whatsapp/batch-today": { "methods": ["POST"], "auth": "requireUser" },
-      "/api/whatsapp/logs": { "methods": ["GET"], "auth": "requireUser" },
-      "/api/whatsapp/status": { "methods": ["GET", "DELETE"], "auth": "requireUser" },
-      "/api/automacao/config": { "methods": ["GET", "PUT"], "auth": "requireUser" }
-    }
-  },
-  "services": {
-    "src/services/clienteService.ts": ["getAll", "getById", "create", "update", "delete", "toggleAtivo"],
-    "src/services/veiculoService.ts": ["getByClienteId", "create", "update", "delete"],
-    "src/services/faturaService.ts": ["getAll", "getById", "getByClienteId", "getByMonth", "create", "createMany", "update", "delete", "toggleStatus", "updateOverdue", "markWhatsappSent", "checkExists"],
-    "src/services/despesaService.ts": ["getAll", "getByMonth", "getByCategoria", "create", "update", "delete", "toggleStatus"],
-    "src/services/contratoService.ts": ["getAll", "create", "updateStatus", "updateAssinado", "delete", "updateOverdue"],
-    "src/services/propostaService.ts": ["getAllPropostas", "getPropostaById", "createProposta", "updateProposta", "deleteProposta", "updateStatus"],
-    "src/services/zapiService.ts": ["sendMessage", "checkStatus", "getQrCode", "disconnect"]
-  },
-  "lib": {
-    "src/lib/supabase.ts": ["supabase"],
-    "src/lib/apiAuth.ts": ["requireUser"],
-    "src/lib/apiFetch.ts": ["apiFetch"],
-    "src/lib/cobranca.ts": ["supabaseAdmin", "TIMEZONE", "CNPJ_PIX", "hojeBrasil", "horaBrasil", "somarDias", "diaDaSemana", "vencimentosDoDia", "TipoCobranca", "FaturaEnvio", "enviarMensagemFatura"],
-    "src/lib/pix.ts": ["PIX_RECEBEDOR", "crc16", "PixParams", "gerarPixCopiaECola", "pixDaFatura"]
-  },
-  "hooks": { "src/hooks/useAuth.ts": ["useAuth"], "src/hooks/useLocalStorage.ts": ["useLocalStorage"] },
-  "utils": {
-    "src/utils/formatters.ts": ["formatCurrency", "formatDate", "formatPhone", "formatCNPJ", "PixMensagem", "generateWhatsappLink", "generateBillingMessage", "generateOverdueMessage"]
-  },
-  "types": { "src/types/index.ts": ["Veiculo", "Cliente", "Fatura", "Despesa", "Usuario", "Contrato", "PropostaComercial"] },
-  "components": [
-    "Auth/LoginForm", "Clientes/ClienteFormModal", "Configuracoes/AutomacaoCobrancaCard",
-    "Contratos/ContratoFormModal", "Contratos/ContratoViewModal", "Dashboard/StatsCard",
-    "Faturas/BatchExportModal", "Faturas/InvoiceModal", "Layout/MainLayout", "Navbar/Navbar",
-    "Propostas/PropostaModal", "Sidebar/Sidebar"
+ "project": "Lince Track ERP",
+ "updated": "2026-12-13",
+ "stack": [
+  "Next.js 14.2 Pages Router",
+  "React 18",
+  "TypeScript",
+  "Supabase",
+  "Tailwind",
+  "Vercel iad1",
+  "vitest"
+ ],
+ "structure": {
+  "src/pages": "UI routes + api",
+  "src/components": [
+   "Auth",
+   "Clientes",
+   "Configuracoes",
+   "Contratos",
+   "Dashboard",
+   "Faturas",
+   "Layout",
+   "Navbar",
+   "NotasFiscais",
+   "Propostas",
+   "Sidebar"
   ],
-  "database": {
-    "tables": ["clientes", "veiculos", "faturas", "despesas", "propostas_comerciais", "contratos", "whatsapp_logs", "automacao_config"],
-    "views": ["v_clientes_resumo", "v_faturas_detalhadas", "v_resumo_financeiro_mensal", "v_despesas_por_categoria", "v_aniversariantes_mes"],
-    "schema": "supabase-schema.sql",
-    "migrations": "supabase-migration-*.sql (13)",
-    "cron": "supabase-cron-cobranca-automatica.sql"
-  },
-  "env": ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET", "ZAPI_CHANNEL_ID", "ZAPI_TOKEN", "WHATSAPP_TEST_NUMBER"],
-  "config": ["next.config.js", "tsconfig.json", "tailwind.config.ts", "postcss.config.js", ".eslintrc.json", "vercel.json"],
-  "docs": ["CLAUDE.md", "INDEX.md", "README.md", "VALIDACAO-DATABASE.md"],
-  "tests": { "framework": null, "files": 0 },
-  "commands": { "dev": "npm run dev", "build": "npm run build", "lint": "npm run lint" }
+  "src/services": [
+   "clienteService",
+   "veiculoService",
+   "faturaService",
+   "despesaService",
+   "contratoService",
+   "propostaService",
+   "zapiService",
+   "nfseService"
+  ],
+  "src/lib": [
+   "supabase",
+   "apiAuth",
+   "apiFetch",
+   "cobranca",
+   "pix",
+   "nfse/"
+  ],
+  "src/hooks": [
+   "useAuth",
+   "useLocalStorage",
+   "useViaCep"
+  ],
+  "src/utils": [
+   "formatters",
+   "documento"
+  ],
+  "docs/nfse": [
+   "REQUISITOS-NFSE.md",
+   "DESIGN-NFSE.md",
+   "WORKFLOW-NFSE.md",
+   "REFERENCIA-SEFIN.md",
+   "xsd/v1.01",
+   "xsd/v1.02"
+  ],
+  "scripts": [
+   "validar-xsd.py"
+  ]
+ },
+ "routes": {
+  "ui": [
+   "/dashboard",
+   "/clientes",
+   "/faturas",
+   "/notas-fiscais",
+   "/relatorios",
+   "/propostas",
+   "/despesas",
+   "/contratos",
+   "/aniversariantes",
+   "/configuracoes",
+   "/configuracoes/fiscal",
+   "/whatsapp-logs"
+  ],
+  "stubs": [
+   "/vendas",
+   "/produtos",
+   "/estoque"
+  ],
+  "api": {
+   "cron": [
+    "cron/cobranca-automatica"
+   ],
+   "automacao": [
+    "automacao/config"
+   ],
+   "whatsapp": [
+    "send",
+    "batch-today",
+    "logs",
+    "status",
+    "simulador"
+   ],
+   "nfse": [
+    "config",
+    "certificado",
+    "diagnostico",
+    "validar",
+    "emitir",
+    "exportar",
+    "[id]/reconciliar",
+    "[id]/cancelar",
+    "[id]/xml",
+    "[id]/pdf",
+    "[id]/whatsapp"
+   ]
+  }
+ },
+ "nfse": {
+  "leiaute": "1.02",
+  "sefin": "https://sefin.nfse.gov.br/SefinNacional",
+  "sefinRestrita": "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
+  "adn": "https://adn.nfse.gov.br",
+  "modules": {
+   "certificado": "A1 pfx + AES-256-GCM",
+   "sefinClient": "mTLS SEFIN/ADN",
+   "dps": "DPS builder",
+   "assinatura": "XMLDSig + UTF-8 decl",
+   "evento": "cancel e101101",
+   "validacao": "tomador/fatura/competencia",
+   "emissao": "emit/reconcile/cancel",
+   "danfse": "local PDF v2.1",
+   "pdf": "storage bucket nfse",
+   "exportacao": "monthly ZIP",
+   "mensagem": "WhatsApp caption",
+   "exemplo": "fictional NFS-e for simulator"
+  }
+ },
+ "database": {
+  "tables": [
+   "clientes",
+   "veiculos",
+   "faturas",
+   "despesas",
+   "propostas_comerciais",
+   "contratos",
+   "whatsapp_logs",
+   "automacao_config",
+   "nfse_config",
+   "nfse_servicos",
+   "nfse_certificado",
+   "nfses"
+  ],
+  "views": [
+   "v_clientes_resumo",
+   "v_faturas_detalhadas",
+   "v_resumo_financeiro_mensal",
+   "v_despesas_por_categoria",
+   "v_aniversariantes_mes"
+  ],
+  "functions": [
+   "nfse_reservar_numero"
+  ],
+  "storage": [
+   "nfse"
+  ]
+ },
+ "env": [
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "CRON_SECRET",
+  "ZAPI_CHANNEL_ID",
+  "ZAPI_TOKEN",
+  "WHATSAPP_TEST_NUMBER",
+  "NFSE_CERT_ENCRYPTION_KEY",
+  "NFSE_ASSINATURA (optional)"
+ ],
+ "tests": {
+  "framework": "vitest",
+  "count": 26,
+  "files": {
+   "src/lib/nfse/dps.test.ts": 14,
+   "src/lib/nfse/certificado.test.ts": 5,
+   "src/lib/nfse/danfse.test.ts": 3,
+   "src/utils/documento.test.ts": 4
+  }
+ },
+ "commands": {
+  "dev": "npm run dev",
+  "test": "npm test",
+  "lint": "npm run lint",
+  "build": "npm run build",
+  "xsd": "python scripts/validar-xsd.py <dir>"
+ },
+ "dependencies": {
+  "next": "14.2.35",
+  "@supabase/supabase-js": "^2.39",
+  "@tanstack/react-query": "^5.17",
+  "jspdf": "^4.2.1",
+  "jszip": "^3.10.1",
+  "node-forge": "^1.4.4",
+  "xml-crypto": "^6.4.0",
+  "@xmldom/xmldom": "^0.9.12",
+  "qrcode": "^1.5.4",
+  "vitest": "^3.2.7"
+ }
 }
