@@ -1,5 +1,5 @@
 import { dbFiscal } from './db'
-import { gerarDanfse } from './danfse'
+import { gerarDanfse, VERSAO_LAYOUT_DANFSE } from './danfse'
 
 /**
  * PDF (DANFSe) das notas: gerado a partir do xml_nfse e guardado no bucket
@@ -16,28 +16,36 @@ interface NotaPdf {
   competencia: string
   xml_nfse: string | null
   pdf_path: string | null
+  cliente?: { cidade: string | null; estado: string | null } | null
 }
 
 function caminhoPdf(n: NotaPdf): string {
   const sufixo = n.situacao === 'cancelada' ? '-cancelada' : ''
-  return `${n.ambiente}/${n.competencia.slice(0, 7)}/${n.chave_acesso || n.id}${sufixo}.pdf`
+  // a versão do layout no nome força regerar PDFs feitos com o layout anterior
+  return `${n.ambiente}/${n.competencia.slice(0, 7)}/${n.chave_acesso || n.id}${sufixo}-${VERSAO_LAYOUT_DANFSE}.pdf`
 }
 
 async function carregarNota(id: string): Promise<NotaPdf> {
   const { data, error } = await dbFiscal()
     .from('nfses')
-    .select('id, ambiente, situacao, chave_acesso, competencia, xml_nfse, pdf_path')
+    .select('id, ambiente, situacao, chave_acesso, competencia, xml_nfse, pdf_path, cliente:clientes(cidade, estado)')
     .eq('id', id)
     .single()
   if (error || !data) throw new Error('NFS-e não encontrada.')
-  return data as NotaPdf
+  return data as unknown as NotaPdf
 }
 
 /** Gera o PDF em memória (sem gravar). */
-export async function gerarPdfDaNota(n: Pick<NotaPdf, 'situacao' | 'xml_nfse'>): Promise<Buffer> {
+export async function gerarPdfDaNota(n: Pick<NotaPdf, 'situacao' | 'xml_nfse' | 'cliente'>): Promise<Buffer> {
   if (!n.xml_nfse) throw new Error('XML da NFS-e não disponível para gerar o PDF.')
   if (n.situacao !== 'emitida' && n.situacao !== 'cancelada') throw new Error('Só notas emitidas têm PDF.')
-  return gerarDanfse(n.xml_nfse, { cancelada: n.situacao === 'cancelada' })
+  const cliente = Array.isArray(n.cliente) ? n.cliente[0] : n.cliente
+  const cidade = cliente?.cidade?.trim()
+  const uf = cliente?.estado?.trim().toUpperCase()
+  return gerarDanfse(n.xml_nfse, {
+    cancelada: n.situacao === 'cancelada',
+    municipioTomador: cidade ? `${cidade}${uf ? ` - ${uf}` : ''}` : undefined,
+  })
 }
 
 /** Garante o PDF no Storage (gera se faltar ou se a situação mudou) e devolve o caminho. */

@@ -30,3 +30,19 @@ describe('NFS-e de exemplo (simulador)', () => {
     expect(legendaNfse(ex.tomador, ex.numero, ex.competencia)).toMatch(/^Olá, Cliente![\s\S]*nº 999[\s\S]*rastreamento veicular[\s\S]*12\/2026/)
   })
 })
+
+describe('DANFSe v2.0 (layout do portal)', () => {
+  it('formata código de tributação nacional e NBS como no portal', async () => {
+    const { codigoTribNacional, codigoNbs } = await import('./danfse')
+    expect(codigoTribNacional('010501')).toBe('01.05.01')
+    expect(codigoNbs('111032200')).toBe('1.1103.22.00')
+    expect(codigoNbs('')).toBe('')
+  })
+
+  it('gera nota cancelada com município do tomador e chave alfanumérica', async () => {
+    const xml = nfse(montarDps(dadosExemplo()).xml).replace(`NFS${chave}`, `NFS${'4'.repeat(45)}DRF35`)
+    const pdf = await gerarDanfse(xml, { cancelada: true, municipioTomador: 'Sarandi - PR' })
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(pdf.toString('latin1')).toMatch(/\/Count 1\b/) // página única
+  })
+})
