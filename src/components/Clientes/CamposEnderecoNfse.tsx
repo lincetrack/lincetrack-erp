@@ -57,12 +57,21 @@ export function CamposEnderecoNfse({ form, onChange, mensagemCep, buscandoCep }:
 }
 
 // Aviso não bloqueante quando o CPF/CNPJ não é válido
-export function AvisoDocumento({ documento }: { documento?: string }) {
+export function AvisoDocumento({ documento, outrosCadastros = [] }: { documento?: string; outrosCadastros?: string[] }) {
   if (!documento || somenteDigitos(documento).length === 0) return null
-  if (tipoDocumento(documento)) return null
   return (
-    <p className="text-xs text-amber-600 mt-1">
-      CPF/CNPJ inválido. A NFS-e não poderá ser emitida até corrigir.
-    </p>
+    <>
+      {!tipoDocumento(documento) && (
+        <p className="text-xs text-amber-600 mt-1">
+          CPF/CNPJ inválido. A NFS-e não poderá ser emitida até corrigir.
+        </p>
+      )}
+      {outrosCadastros.length > 0 && (
+        <p className="text-xs text-blue-700 mt-1">
+          ℹ️ Este CPF/CNPJ já está em outro cadastro: <strong>{outrosCadastros.join(', ')}</strong>. É permitido — use um nome
+          que diferencie os cadastros (ex.: &quot;Empresa X - Frota 2&quot;).
+        </p>
+      )}
+    </>
   )
 }

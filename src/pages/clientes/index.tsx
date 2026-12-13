@@ -70,11 +70,33 @@ export default function ClientesPage() {
     setTimeout(() => setNotification(null), 3000)
   }
 
+  /** Nomes de OUTROS cadastros com o mesmo CPF/CNPJ (compara só os dígitos). */
+  const outrosComMesmoDocumento = (documento?: string, excluirId?: string): string[] => {
+    const d = (documento || '').replace(/\D/g, '')
+    if (d.length < 11) return []
+    return clientes.filter(c => c.id !== excluirId && (c.cnpj || '').replace(/\D/g, '') === d).map(c => c.nome)
+  }
+
+  const confirmarDocumentoRepetido = (documento?: string, excluirId?: string): boolean => {
+    const outros = outrosComMesmoDocumento(documento, excluirId)
+    if (!outros.length) return true
+    return window.confirm(
+      `Este CPF/CNPJ já está cadastrado em: ${outros.join(', ')}.\n\n` +
+        'Deseja salvar mesmo assim, como um cadastro separado (faturas, cobranças e notas independentes)?'
+    )
+  }
+
+  const mensagemErroSalvar = (error: any, padrao: string) =>
+    error?.code === '23505' || /duplicate key|clientes_cnpj_key/i.test(String(error?.message))
+      ? 'Este CPF/CNPJ já existe e o banco ainda bloqueia repetição. Rode supabase-migration-clientes-cnpj-repetido.sql no Supabase.'
+      : padrao
+
   const handleAddCliente = async () => {
     if (!newCliente.nome || !newCliente.cnpj || !newCliente.telefone) {
       showNotification('Preencha todos os campos obrigatórios!')
       return
     }
+    if (!confirmarDocumentoRepetido(newCliente.cnpj)) return
 
     try {
       const { veiculos, ...clienteData } = newCliente
@@ -113,7 +135,7 @@ export default function ClientesPage() {
       showNotification('Cliente adicionado com sucesso!')
     } catch (error) {
       console.error('Erro ao adicionar cliente:', error)
-      showNotification('Erro ao adicionar cliente')
+      showNotification(mensagemErroSalvar(error, 'Erro ao adicionar cliente'))
     }
   }
 
@@ -135,6 +157,7 @@ export default function ClientesPage() {
 
   const handleUpdateCliente = async () => {
     if (!editingCliente) return
+    if (!confirmarDocumentoRepetido(editingCliente.cnpj, editingCliente.id)) return
 
     try {
       const { veiculos, ...clienteData } = editingCliente
@@ -175,7 +198,7 @@ export default function ClientesPage() {
       showNotification('Cliente atualizado com sucesso!')
     } catch (error) {
       console.error('Erro ao atualizar cliente:', error)
-      showNotification('Erro ao atualizar cliente')
+      showNotification(mensagemErroSalvar(error, 'Erro ao atualizar cliente'))
     }
   }
 
@@ -381,7 +404,7 @@ export default function ClientesPage() {
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="000.000.000-00 ou 00.000.000/0000-00"
                   />
-                  <AvisoDocumento documento={editingCliente.cnpj} />
+                  <AvisoDocumento documento={editingCliente.cnpj} outrosCadastros={outrosComMesmoDocumento(editingCliente.cnpj, editingCliente.id)} />
                 </div>
 
                 <div>
@@ -802,7 +825,7 @@ export default function ClientesPage() {
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="000.000.000-00 ou 00.000.000/0000-00"
                   />
-                  <AvisoDocumento documento={newCliente.cnpj} />
+                  <AvisoDocumento documento={newCliente.cnpj} outrosCadastros={outrosComMesmoDocumento(newCliente.cnpj)} />
                 </div>
 
                 <div>

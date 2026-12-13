@@ -12,7 +12,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE TABLE IF NOT EXISTS clientes (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     nome VARCHAR(255) NOT NULL,
-    cnpj VARCHAR(18) NOT NULL UNIQUE,
+    cnpj VARCHAR(18) NOT NULL, -- pode repetir (mesma empresa em mais de um cadastro)
     telefone VARCHAR(20) NOT NULL,
     email VARCHAR(255),
     endereco VARCHAR(500) NOT NULL,
