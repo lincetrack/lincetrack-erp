@@ -1,21 +1,39 @@
 import { supabase } from '@/lib/supabase'
 import { Fatura } from '@/types'
 import { hojeSaoPaulo } from '@/utils/formatters'
+import { buscarTodasPaginas } from '@/lib/paginacao'
 
 export const faturaService = {
   // Buscar todas as faturas
   async getAll(): Promise<Fatura[]> {
-    const { data, error } = await supabase
-      .from('faturas')
-      .select('*')
-      .order('data_vencimento', { ascending: false })
-
-    if (error) {
+    try {
+      // em páginas: o Supabase corta em 1000 linhas sem avisar
+      return await buscarTodasPaginas<Fatura>((de, ate) =>
+        supabase
+          .from('faturas')
+          .select('*')
+          .order('data_vencimento', { ascending: false })
+          .order('id')
+          .range(de, ate)
+      )
+    } catch (error) {
       console.error('Erro ao buscar faturas:', error)
       throw error
     }
+  },
 
-    return data || []
+  /** Chaves "cliente_id|data_vencimento" das faturas com vencimento no período (uma consulta por página). */
+  async chavesNoPeriodo(ini: string, fim: string): Promise<Set<string>> {
+    const linhas = await buscarTodasPaginas<{ cliente_id: string; data_vencimento: string }>((de, ate) =>
+      supabase
+        .from('faturas')
+        .select('cliente_id, data_vencimento')
+        .gte('data_vencimento', ini)
+        .lte('data_vencimento', fim)
+        .order('id')
+        .range(de, ate)
+    )
+    return new Set(linhas.map(f => `${f.cliente_id}|${f.data_vencimento}`))
   },
 
   // Buscar uma fatura pelo id (dados atuais do banco)

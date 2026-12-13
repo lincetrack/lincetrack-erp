@@ -1,23 +1,27 @@
 import { supabase } from '@/lib/supabase'
 import { Cliente } from '@/types'
+import { buscarTodasPaginas } from '@/lib/paginacao'
 
 export const clienteService = {
   // Buscar todos os clientes
   async getAll(): Promise<Cliente[]> {
-    const { data, error } = await supabase
-      .from('clientes')
-      .select(`
-        *,
-        veiculos (*)
-      `)
-      .order('nome', { ascending: true })
-
-    if (error) {
+    try {
+      // em páginas: o Supabase corta em 1000 linhas sem avisar
+      return await buscarTodasPaginas<Cliente>((de, ate) =>
+        supabase
+          .from('clientes')
+          .select(`
+            *,
+            veiculos (*)
+          `)
+          .order('nome', { ascending: true })
+          .order('id')
+          .range(de, ate)
+      )
+    } catch (error) {
       console.error('Erro ao buscar clientes:', error)
       throw error
     }
-
-    return data || []
   },
 
   // Buscar cliente por ID

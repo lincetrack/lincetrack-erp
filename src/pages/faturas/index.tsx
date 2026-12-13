@@ -65,6 +65,16 @@ export default function FaturasPage() {
     loadData()
   }, [])
 
+  // NFS-e só das faturas pagas do mês exibido (não do histórico inteiro); falha não impede a página
+  useEffect(() => {
+    const ids = faturas.filter(f => f.status === 'pago' && f.data_vencimento.startsWith(selectedMonth)).map(f => f.id)
+    let vigente = true
+    notasPorFaturas(ids)
+      .then(n => { if (vigente) setNotasFatura(n) })
+      .catch(err => console.error('Erro ao carregar NFS-e das faturas:', err))
+    return () => { vigente = false }
+  }, [faturas, selectedMonth])
+
   const loadData = async () => {
     try {
       setLoading(true)
@@ -76,12 +86,6 @@ export default function FaturasPage() {
       ])
       setClientes(clientesData)
       setFaturas(faturasData)
-      // Notas fiscais das faturas pagas (uma consulta só); falha não impede a página
-      try {
-        setNotasFatura(await notasPorFaturas(faturasData.filter(f => f.status === 'pago').map(f => f.id)))
-      } catch (err) {
-        console.error('Erro ao carregar NFS-e das faturas:', err)
-      }
     } catch (error) {
       console.error('Erro ao carregar dados:', error)
       showNotification('Erro ao carregar dados')
@@ -217,12 +221,18 @@ export default function FaturasPage() {
       let count = 0
       const newInvoices: Omit<Fatura, 'id' | 'numero_fatura' | 'created_at' | 'updated_at'>[] = []
 
+      // Uma consulta para o mês inteiro (antes: uma por cliente)
+      const ultimoDia = new Date(Number(year), Number(month), 0).getDate()
+      const existentes = await faturaService.chavesNoPeriodo(`${year}-${month}-01`, `${year}-${month}-${ultimoDia}`)
+
       for (const cliente of clientes) {
         if (!cliente.ativo) continue
 
-        const dueDate = `${year}-${month}-${cliente.dia_vencimento.padStart(2, '0')}`
+        // dia 29-31 em mês mais curto vira o último dia do mês (ex.: 30/02 -> 28/02)
+        const dia = Math.min(Number(cliente.dia_vencimento) || 1, ultimoDia)
+        const dueDate = `${year}-${month}-${String(dia).padStart(2, '0')}`
 
-        const exists = await faturaService.checkExists(cliente.id, dueDate)
+        const exists = existentes.has(`${cliente.id}|${dueDate}`)
 
         if (!exists) {
           newInvoices.push({
@@ -356,7 +366,8 @@ export default function FaturasPage() {
     const cliente = clientes.find(c => c.id === clienteId)
     if (!cliente) return
     const [year, month] = selectedMonth.split('-')
-    const dueDate = `${year}-${month}-${cliente.dia_vencimento.padStart(2, '0')}`
+    const ultimoDia = new Date(Number(year), Number(month), 0).getDate()
+    const dueDate = `${year}-${month}-${String(Math.min(Number(cliente.dia_vencimento) || 1, ultimoDia)).padStart(2, '0')}`
     setNewFatura(prev => ({
       ...prev,
       cliente_id: clienteId,

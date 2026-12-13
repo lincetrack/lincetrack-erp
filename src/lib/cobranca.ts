@@ -50,6 +50,49 @@ export function vencimentosDoDia(hoje: string, atraso: number): string[] {
   return semana === 1 ? [base, somarDias(base, -1)] : [base]
 }
 
+/** Recobrança que não saiu no dia (WhatsApp fora, limite diário, domingo) é tentada por mais estes dias. */
+export const RETOMADA_RECOBRANCA_DIAS = 3
+
+export interface RegraCobranca {
+  /** Cobrança: quantos dias ANTES do vencimento (0 = no dia do vencimento). */
+  diasAntes: number
+  /** Recobrança: quantos dias DEPOIS do vencimento. */
+  diasRecobranca: number
+}
+
+export interface Intervalo {
+  /** vencimento mínimo (YYYY-MM-DD, inclusive) */
+  de: string
+  /** vencimento máximo (YYYY-MM-DD, inclusive) */
+  ate: string
+}
+
+/**
+ * Faixas de VENCIMENTO elegíveis hoje para cada mensagem (domingo: null, nada é enviado).
+ * - Cobrança: vence até hoje + diasAntes; e, como retomada, inclui o que não saiu nos dias
+ *   anteriores até a véspera da recobrança (vencimento > hoje - diasRecobranca).
+ * - Recobrança: venceu há diasRecobranca dias; retomada por RETOMADA_RECOBRANCA_DIAS dias.
+ * Ex.: diasAntes 2, recobrança 4, hoje 08/01 -> cobrança vencimentos 05/01..10/01; recobrança 01/01..04/01.
+ */
+export function janelasDoDia(hoje: string, regra: RegraCobranca): { cobranca: Intervalo; recobranca: Intervalo } | null {
+  if (diaDaSemana(hoje) === 0) return null
+  const recAte = somarDias(hoje, -regra.diasRecobranca)
+  return {
+    cobranca: { de: somarDias(recAte, 1), ate: somarDias(hoje, regra.diasAntes) },
+    recobranca: { de: somarDias(recAte, -RETOMADA_RECOBRANCA_DIAS), ate: recAte },
+  }
+}
+
+/** Lê a regra da linha de automacao_config (colunas novas podem não existir antes da migration). */
+export function regraDaConfig(config: { dias_antes_cobranca?: number | null; dias_recobranca?: number | null }): RegraCobranca {
+  const diasAntes = Number(config.dias_antes_cobranca ?? 0)
+  const diasRecobranca = Number(config.dias_recobranca ?? 4)
+  return {
+    diasAntes: Number.isInteger(diasAntes) && diasAntes >= 0 ? diasAntes : 0,
+    diasRecobranca: Number.isInteger(diasRecobranca) && diasRecobranca > 0 ? diasRecobranca : 4,
+  }
+}
+
 export type TipoCobranca = 'cobranca' | 'recobranca'
 
 export interface FaturaEnvio {
@@ -68,7 +111,8 @@ export interface FaturaEnvio {
  */
 export function montarMensagensCobranca(
   fatura: Pick<FaturaEnvio, 'cliente_nome' | 'valor' | 'data_vencimento' | 'numero_fatura'>,
-  tipo: TipoCobranca
+  tipo: TipoCobranca,
+  hoje: string = hojeBrasil()
 ): { mensagem: string; pix: string } {
   const [year, month] = fatura.data_vencimento.split('-')
   const period = `${month}/${year}`
@@ -78,7 +122,8 @@ export function montarMensagensCobranca(
   const mensagem =
     tipo === 'recobranca'
       ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor, pix)
-      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor, pix)
+      : // enviada antes do vencimento: a mensagem informa a data
+        generateBillingMessage(fatura.cliente_nome, period, fatura.valor, pix, fatura.data_vencimento > hoje ? fatura.data_vencimento : undefined)
   return { mensagem, pix: pixCodigo || CNPJ_PIX }
 }
 
