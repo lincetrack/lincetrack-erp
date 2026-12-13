@@ -58,3 +58,12 @@ Erros da Sefin vêm como `{"tipoAmbiente", "dataHoraProcessamento", "erro": {"co
 | — | Algoritmo de assinatura (SHA1 × SHA256, C14N) | Ler o Anexo I (xlsx) e conferir com uma DPS aceita na homologação |
 | — | Códigos de motivo do cancelamento (e101101) | Anexo II (xlsx, v1.01) baixado. Extrair na Fase 2 |
 | P7 | Z-API Omni: envio de documento | Não documentado publicamente para a API Omni. A API clássica usa `send-document/pdf`. Testar na Fase 4 |
+
+
+## Achados da homologação (13/12/2026)
+
+- **Leiaute:** a Sefin (produção restrita) só aceita `versao="1.02"` (NT 009). 1.00 e 1.01 → E1235 no tipo `TVerNFSe`.
+  Mudanças que afetam a DPS: `finNFSe` (0 = regular) após `tpEmit`; `indDest` (0 = destinatário é o tomador) após `toma`; em `cServ`, `cNBS` vem **antes** de `xDescServ`.
+- **E1229:** o XML precisa começar com `<?xml version="1.0" encoding="UTF-8"?>`.
+- **Erros:** `complemento` traz a mensagem do validador .NET (útil para E1235).
+- **E0715 com `OfflineRevocation` / `RevocationStatusUnknown`** na "AC Secretaria da Receita Federal do Brasil v4": o servidor da Sefin não conseguiu checar a LCR da cadeia. As LCRs estavam acessíveis e válidas no mesmo momento → problema do lado da Sefin; o XML já passou pelo esquema.

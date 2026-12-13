@@ -36,7 +36,7 @@ describe('DPS', () => {
 
   it('gera XML na ordem do leiaute, com escape e campos do Simples', () => {
     const { id, xml } = montarDps(dadosExemplo())
-    expect(xml).toMatch(/^<DPS xmlns="http:\/\/www\.sped\.fazenda\.gov\.br\/nfse" versao="1\.01"><infDPS Id="DPS\d{42}">/)
+    expect(xml).toMatch(/^<DPS xmlns="http:\/\/www\.sped\.fazenda\.gov\.br\/nfse" versao="1\.02"><infDPS Id="DPS\d{42}">/)
     expect(xml).toContain(`Id="${id}"`)
     const ordem = ['tpAmb', 'dhEmi', 'verAplic', 'serie', 'nDPS', 'dCompet', 'tpEmit', 'cLocEmi', 'prest', 'toma', 'serv', 'valores']
     const pos = ordem.map(t => xml.indexOf(`<${t}>`))

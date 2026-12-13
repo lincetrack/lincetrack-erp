@@ -2,14 +2,14 @@
 
 Uso:
   NFSE_GERAR_AMOSTRAS=<pasta> npx vitest run src/lib/nfse/dps.test.ts
-  python scripts/validar-xsd.py <pasta> [v1.01]
+  python scripts/validar-xsd.py <pasta> [v1.02]
 """
 import sys
 from pathlib import Path
 from lxml import etree
 
 pasta = Path(sys.argv[1])
-versao = sys.argv[2] if len(sys.argv) > 2 else 'v1.01'
+versao = sys.argv[2] if len(sys.argv) > 2 else 'v1.02'
 xsd_dir = Path(__file__).resolve().parent.parent / 'docs' / 'nfse' / 'xsd' / versao
 num = versao[1:]
 schemas = {
