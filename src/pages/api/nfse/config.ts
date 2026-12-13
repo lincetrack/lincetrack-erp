@@ -84,6 +84,11 @@ function validarPut(body: any): { campos: Record<string, any>; erro?: string } {
     }
     campos.proximo_numero_dps_producao = n
   }
+  for (const k of ['leiaute_producao', 'leiaute_restrita'] as const) {
+    if (body[k] === undefined) continue
+    if (!['auto', '1.01', '1.02'].includes(body[k])) return { campos, erro: 'Versão do leiaute inválida (auto, 1.01 ou 1.02).' }
+    campos[k] = body[k]
+  }
   if (body.servico_padrao_id !== undefined) campos.servico_padrao_id = body.servico_padrao_id || null
   if (body.competencia_base !== undefined) {
     if (!['vencimento', 'pagamento'].includes(body.competencia_base)) {

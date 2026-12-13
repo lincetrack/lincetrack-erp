@@ -249,3 +249,14 @@ describe('informarAliquota (E0625)', () => {
     expect(informarAliquota({ opSimpNac: 1 }, { aliquotaIss: null, issRetido: false })).toBe(false)
   })
 })
+
+describe('leiauteConfigurado', () => {
+  it('respeita a escolha das configurações e usa o padrão do ambiente em auto/ausente', async () => {
+    const { leiauteConfigurado } = await import('./dps')
+    expect(leiauteConfigurado('producao', {})).toBe('1.01')
+    expect(leiauteConfigurado('producao', { leiaute_producao: 'auto' })).toBe('1.01')
+    expect(leiauteConfigurado('producao', { leiaute_producao: '1.02' })).toBe('1.02')
+    expect(leiauteConfigurado('producao_restrita', { leiaute_producao: '1.01' })).toBe('1.02')
+    expect(leiauteConfigurado('producao_restrita', { leiaute_restrita: '1.01' })).toBe('1.01')
+  })
+})

@@ -17,6 +17,14 @@ export const LEIAUTE_POR_AMBIENTE: Record<AmbienteNfse, VersaoLeiaute> = {
   producao_restrita: '1.02',
 }
 export const versaoLeiaute = (ambiente: AmbienteNfse): VersaoLeiaute => LEIAUTE_POR_AMBIENTE[ambiente]
+/** Versão a usar: a escolhida em Configurações › Fiscal, ou a padrão do ambiente quando 'auto'/vazio. */
+export function leiauteConfigurado(
+  ambiente: AmbienteNfse,
+  config: { leiaute_producao?: string | null; leiaute_restrita?: string | null }
+): VersaoLeiaute {
+  const escolha = ambiente === 'producao' ? config.leiaute_producao : config.leiaute_restrita
+  return escolha === '1.01' || escolha === '1.02' ? escolha : versaoLeiaute(ambiente)
+}
 export const outraVersao = (v: VersaoLeiaute): VersaoLeiaute => (v === '1.01' ? '1.02' : '1.01')
 /** Rejeição da SEFIN por versão de leiaute não suportada no ambiente. */
 export const erroDeVersao = (erros: { codigo?: string; descricao?: string; complemento?: string }[]) =>
