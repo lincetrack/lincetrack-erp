@@ -1,20 +1,24 @@
 import { supabase } from '@/lib/supabase'
 import { Despesa } from '@/types'
+import { buscarTodasPaginas } from '@/lib/paginacao'
 
 export const despesaService = {
   // Buscar todas as despesas
   async getAll(): Promise<Despesa[]> {
-    const { data, error } = await supabase
-      .from('despesas')
-      .select('*')
-      .order('data_vencimento', { ascending: false })
-
-    if (error) {
+    try {
+      // em páginas: o Supabase corta em 1000 linhas sem avisar
+      return await buscarTodasPaginas<Despesa>((de, ate) =>
+        supabase
+          .from('despesas')
+          .select('*')
+          .order('data_vencimento', { ascending: false })
+          .order('id')
+          .range(de, ate)
+      )
+    } catch (error) {
       console.error('Erro ao buscar despesas:', error)
       throw error
     }
-
-    return data || []
   },
 
   // Buscar despesas por mês

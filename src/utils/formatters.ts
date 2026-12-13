@@ -77,13 +77,24 @@ export const generateWhatsappLink = (
   return `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(message)}`;
 };
 
-export const generateBillingMessage = (customerName: string, period: string, valor: number, pix?: PixMensagem): string => {
+/**
+ * Mensagem de cobrança. `vencimento` (YYYY-MM-DD) é informado quando a cobrança sai ANTES
+ * do vencimento (envio antecipado): o texto ganha a linha com a data.
+ */
+export const generateBillingMessage = (
+  customerName: string,
+  period: string,
+  valor: number,
+  pix?: PixMensagem,
+  vencimento?: string
+): string => {
   const valorFormatado = formatCurrency(valor);
+  const linhaVencimento = vencimento ? `\n*Vencimento: ${formatDate(vencimento)}*` : '';
   return `Olá, ${customerName}! Tudo bem? 😊
 
 Passando para lembrar, que a mensalidade do serviço de rastreamento veicular da Lince Track referente ao período [${period}] está disponível para pagamento.
 
-*Valor: ${valorFormatado}*
+*Valor: ${valorFormatado}*${linhaVencimento}
 
 ${blocoPix(pix)}
 

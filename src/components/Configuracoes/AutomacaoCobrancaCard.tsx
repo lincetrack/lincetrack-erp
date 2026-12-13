@@ -7,13 +7,15 @@ interface AutomacaoConfig {
   ativo?: boolean
   data_inicio?: string
   dias_recobranca?: number
+  dias_antes_cobranca?: number
+  antecipadaDisponivel?: boolean
   hoje?: string
   domingo?: boolean
   pendentes?: {
     cobranca: number
     recobranca: number
-    vencimentosCobranca: string[]
-    vencimentosRecobranca: string[]
+    faixaCobranca: { de: string; ate: string } | null
+    faixaRecobranca: { de: string; ate: string } | null
   }
   enviadosHoje?: number
 }
@@ -43,6 +45,43 @@ export default function AutomacaoCobrancaCard() {
     carregar()
   }, [carregar])
 
+  const [diasAntes, setDiasAntes] = useState('0')
+  const [okDias, setOkDias] = useState(false)
+  useEffect(() => {
+    if (config?.dias_antes_cobranca != null) setDiasAntes(String(config.dias_antes_cobranca))
+  }, [config?.dias_antes_cobranca])
+
+  const salvar = async (corpo: Record<string, unknown>) => {
+    const res = await apiFetch('/api/automacao/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Erro ao salvar')
+    setConfig(data)
+  }
+
+  const salvarDiasAntes = async () => {
+    const n = Number(diasAntes)
+    if (!Number.isInteger(n) || n < 0 || n > 15) {
+      setErroDias('Informe de 0 a 15 dias.')
+      return
+    }
+    setSaving(true)
+    setErroDias(null)
+    setOkDias(false)
+    try {
+      await salvar({ dias_antes_cobranca: n })
+      setOkDias(true)
+    } catch (e) {
+      setErroDias(e instanceof Error ? e.message : 'Erro ao salvar')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const [erroDias, setErroDias] = useState<string | null>(null)
+
   const alternar = async () => {
     if (!config) return
     const novo = !config.ativo
@@ -54,14 +93,7 @@ export default function AutomacaoCobrancaCard() {
     setSaving(true)
     setErro(null)
     try {
-      const res = await apiFetch('/api/automacao/config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ativo: novo }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Erro ao salvar')
-      setConfig(data)
+      await salvar({ ativo: novo })
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Erro ao salvar')
     } finally {
@@ -70,6 +102,9 @@ export default function AutomacaoCobrancaCard() {
   }
 
   const dias = config?.dias_recobranca ?? 4
+  const antes = config?.dias_antes_cobranca ?? 0
+  const faixa = (f?: { de: string; ate: string } | null) =>
+    f ? (f.de === f.ate ? formatDate(f.de) : `${formatDate(f.de)} a ${formatDate(f.ate)}`) : ''
 
   return (
     <div className="bg-white rounded-lg shadow-md overflow-hidden">
@@ -115,11 +150,21 @@ export default function AutomacaoCobrancaCard() {
             <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 text-sm text-blue-800">
               <p className="font-medium mb-1">Como funciona</p>
               <ul className="space-y-1 text-blue-700 list-disc list-inside">
-                <li><strong>No dia do vencimento:</strong> mensagem de cobrança</li>
-                <li>Vencimento no <strong>domingo</strong>: a cobrança vai na segunda-feira (domingo não envia nada)</li>
-                <li><strong>{dias} dias depois</strong>, se não estiver paga: mensagem de recobrança</li>
+                <li>
+                  {antes > 0 ? (
+                    <><strong>{antes} dia{antes > 1 ? 's' : ''} antes do vencimento:</strong> mensagem de cobrança (com a data de vencimento no texto)</>
+                  ) : (
+                    <><strong>No dia do vencimento:</strong> mensagem de cobrança</>
+                  )}
+                </li>
+                <li><strong>{dias} dias depois</strong> do vencimento, se não estiver paga: mensagem de recobrança</li>
+                <li>Domingo não envia nada: o que cairia no domingo vai na segunda-feira</li>
+                <li>
+                  Se uma mensagem não sair no dia (WhatsApp desconectado, muitos clientes no mesmo dia), ela é
+                  enviada nos dias seguintes: a cobrança até a véspera da recobrança; a recobrança por mais 3 dias
+                </li>
                 <li>Depois disso a cobrança fica com o financeiro</li>
-                <li>Um cliente a cada ~2 minutos; faturas pagas não recebem mensagem</li>
+                <li>Até 2 clientes a cada 2 minutos (~240 por dia); faturas pagas não recebem mensagem</li>
                 <li>
                   Vale para faturas com vencimento a partir de{' '}
                   <strong>{config.data_inicio ? formatDate(config.data_inicio) : '-'}</strong>
@@ -133,18 +178,56 @@ export default function AutomacaoCobrancaCard() {
               </div>
             )}
 
+            <div className="p-4 border rounded-lg space-y-2">
+              <label className="block text-sm font-medium text-gray-700" htmlFor="dias-antes">
+                Enviar a cobrança quantos dias antes do vencimento?
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  id="dias-antes"
+                  type="number"
+                  min={0}
+                  max={15}
+                  value={diasAntes}
+                  disabled={!config.antecipadaDisponivel || saving}
+                  onChange={e => { setDiasAntes(e.target.value.replace(/\D/g, '')); setOkDias(false) }}
+                  className="w-24 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-gray-100"
+                />
+                <span className="text-sm text-gray-600">dia(s) — 0 = no dia do vencimento</span>
+                <button
+                  onClick={salvarDiasAntes}
+                  disabled={!config.antecipadaDisponivel || saving || Number(diasAntes) === antes}
+                  className="px-3 py-2 rounded-lg text-sm bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50"
+                >
+                  {saving ? 'Salvando...' : 'Salvar'}
+                </button>
+                {okDias && <span className="text-sm text-green-700">✓ Salvo</span>}
+              </div>
+              <p className="text-xs text-gray-500">
+                Ex.: com 2, a fatura que vence no dia 10 recebe a cobrança no dia 08. A recobrança continua {dias} dias
+                depois do vencimento.
+              </p>
+              {!config.antecipadaDisponivel && (
+                <p className="text-xs text-yellow-700">
+                  Para habilitar, rode <code>supabase-migration-cobranca-antecipada.sql</code> no SQL Editor do Supabase.
+                </p>
+              )}
+              {erroDias && <p className="text-sm text-red-600">{erroDias}</p>}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="p-3 bg-gray-50 border rounded-lg">
                 <p className="text-gray-500 text-xs uppercase tracking-wider">Cobranças a enviar hoje</p>
                 <p className="text-2xl font-semibold text-gray-800 mt-1">{config.pendentes?.cobranca ?? 0}</p>
+                {!!config.pendentes?.faixaCobranca && (
+                  <p className="text-xs text-gray-500 mt-1">vencimentos {faixa(config.pendentes.faixaCobranca)}</p>
+                )}
               </div>
               <div className="p-3 bg-gray-50 border rounded-lg">
                 <p className="text-gray-500 text-xs uppercase tracking-wider">Recobranças a enviar hoje</p>
                 <p className="text-2xl font-semibold text-gray-800 mt-1">{config.pendentes?.recobranca ?? 0}</p>
-                {!!config.pendentes?.vencimentosRecobranca?.length && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    vencidas em {config.pendentes.vencimentosRecobranca.map(formatDate).join(' e ')}
-                  </p>
+                {!!config.pendentes?.faixaRecobranca && (
+                  <p className="text-xs text-gray-500 mt-1">vencidas em {faixa(config.pendentes.faixaRecobranca)}</p>
                 )}
               </div>
               <div className="p-3 bg-gray-50 border rounded-lg">

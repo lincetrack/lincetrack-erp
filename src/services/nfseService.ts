@@ -230,13 +230,23 @@ async function lerJsonNfse<T>(res: Response, fallback: string): Promise<T> {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
+/** Limite de faturas por chamada de /api/nfse/validar (o servidor recusa acima disso). */
+export const LOTE_VALIDACAO = 200
+
 export async function validarFaturas(faturaIds: string[]): Promise<ValidacaoResposta> {
-  const res = await apiFetch('/api/nfse/validar', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ faturaIds }),
-  })
-  return lerJsonNfse(res, 'Erro ao validar faturas')
+  // Em blocos: o lote do mês pode ter centenas de faturas
+  const resposta: ValidacaoResposta = { configBloqueios: [], itens: [] }
+  for (let i = 0; i < faturaIds.length; i += LOTE_VALIDACAO) {
+    const res = await apiFetch('/api/nfse/validar', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ faturaIds: faturaIds.slice(i, i + LOTE_VALIDACAO) }),
+    })
+    const parte = (await lerJsonNfse(res, 'Erro ao validar faturas')) as ValidacaoResposta
+    if (i === 0) resposta.configBloqueios = parte.configBloqueios // iguais em todos os blocos
+    resposta.itens.push(...parte.itens)
+  }
+  return resposta
 }
 
 export async function emitirNota(faturaId: string): Promise<ResultadoEmissao> {
