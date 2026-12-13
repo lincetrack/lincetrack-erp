@@ -224,6 +224,8 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
   const [ambiente, setAmbiente] = useState<AmbienteNfse>(c.ambiente)
   const [serie, setSerie] = useState(c.serie_dps)
   const [numero, setNumero] = useState(String(c.proximo_numero_dps))
+  const temContadorProducao = c.proximo_numero_dps_producao != null
+  const [numeroProducao, setNumeroProducao] = useState(String(c.proximo_numero_dps_producao ?? 1))
   const [base, setBase] = useState<'vencimento' | 'pagamento'>(c.competencia_base)
   const [modelo, setModelo] = useState(c.modelo_descricao)
   const { saving, erro, ok, executar, setErro } = useSalvar()
@@ -249,12 +251,18 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
     }
     executar(async () => {
       const n = Number(numero)
-      if (!Number.isInteger(n) || n < 1) throw new Error('Próximo número da DPS inválido.')
+      if (!Number.isInteger(n) || n < 1) throw new Error('Próximo número da DPS (homologação) inválido.')
+      const np = Number(numeroProducao)
+      if (temContadorProducao && (!Number.isInteger(np) || np < 1)) throw new Error('Próximo número da DPS (produção) inválido.')
+      if (ambiente === 'producao' && !temContadorProducao) {
+        throw new Error('Antes de usar Produção, rode a migration supabase-migration-nfse-numeracao-ambiente.sql no Supabase (numeração separada por ambiente).')
+      }
       const r = await salvarConfig({
         ambiente,
         ...(mudouParaProducao ? { confirmarProducao: true } : {}),
         serie_dps: serie,
         proximo_numero_dps: n,
+        ...(temContadorProducao ? { proximo_numero_dps_producao: np } : {}),
         competencia_base: base,
         modelo_descricao: modelo,
       })
@@ -281,7 +289,16 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
           <Campo label="Série da DPS" hint="1 a 5 dígitos">
             <input className={inputCls} value={serie} maxLength={5} inputMode="numeric" onChange={e => setSerie(e.target.value.replace(/\D/g, ''))} />
           </Campo>
-          <Campo label="Próximo número da DPS">
+          <Campo label="Próximo nº da DPS — Produção" hint={temContadorProducao ? 'Notas com valor fiscal' : 'Rode a migration de numeração por ambiente'}>
+            <input
+              className={inputCls}
+              value={numeroProducao}
+              inputMode="numeric"
+              disabled={!temContadorProducao}
+              onChange={e => setNumeroProducao(e.target.value.replace(/\D/g, ''))}
+            />
+          </Campo>
+          <Campo label="Próximo nº da DPS — Homologação" hint="Produção restrita (testes)">
             <input className={inputCls} value={numero} inputMode="numeric" onChange={e => setNumero(e.target.value.replace(/\D/g, ''))} />
           </Campo>
           <Campo label="Base da competência" hint="Confirme com o contador.">

@@ -202,7 +202,17 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
     if (error || !data) throw new ErroEmissao('Outra emissão desta fatura está em andamento.', 409)
     nota = data as unknown as Nfse
   } else {
-    const { data: reserva, error: rErr } = await db.rpc('nfse_reservar_numero')
+    // Cada ambiente tem o seu contador (homologação x produção)
+    let { data: reserva, error: rErr } = await db.rpc('nfse_reservar_numero_ambiente', { p_ambiente: ambiente })
+    if (rErr && funcaoInexistente(rErr)) {
+      if (ambiente === 'producao') {
+        throw new ErroEmissao(
+          'Numeração de produção não configurada: rode a migration supabase-migration-nfse-numeracao-ambiente.sql no Supabase.',
+          500
+        )
+      }
+      ;({ data: reserva, error: rErr } = await db.rpc('nfse_reservar_numero')) // contador antigo (homologação)
+    }
     const r = Array.isArray(reserva) ? reserva[0] : reserva
     if (rErr || !r) throw new Error(`Falha ao reservar número da DPS: ${rErr?.message}`)
     const serie = String(r.serie)
@@ -352,6 +362,10 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
 // ---------------------------------------------------------------------------
 // Reconciliação (nota presa em 'processando')
 // ---------------------------------------------------------------------------
+
+function funcaoInexistente(e: { code?: string; message?: string }): boolean {
+  return e.code === 'PGRST202' || e.code === '42883' || /nfse_reservar_numero_ambiente/.test(e.message || '')
+}
 
 export async function reconciliarNfse(nfseId: string): Promise<ResultadoEmissao> {
   const nota = await buscarNota(nfseId)

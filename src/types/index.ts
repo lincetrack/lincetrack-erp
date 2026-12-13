@@ -171,7 +171,10 @@ export interface NfseConfig {
   trib_aprox_estadual: number | null
   trib_aprox_municipal: number | null
   serie_dps: string
+  /** Próximo nº da DPS em Produção restrita (homologação) */
   proximo_numero_dps: number
+  /** Próximo nº da DPS em Produção (migration supabase-migration-nfse-numeracao-ambiente.sql) */
+  proximo_numero_dps_producao?: number
   servico_padrao_id: string | null
   modelo_descricao: string
   competencia_base: 'vencimento' | 'pagamento'
