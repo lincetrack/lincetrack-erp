@@ -17,6 +17,22 @@ export const faturaService = {
     return data || []
   },
 
+  // Buscar uma fatura pelo id (dados atuais do banco)
+  async getById(id: string): Promise<Fatura> {
+    const { data, error } = await supabase
+      .from('faturas')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    if (error) {
+      console.error('Erro ao buscar fatura:', error)
+      throw error
+    }
+
+    return data
+  },
+
   // Buscar faturas por cliente
   async getByClienteId(clienteId: string): Promise<Fatura[]> {
     const { data, error } = await supabase

@@ -230,18 +230,26 @@ export default function FaturasPage() {
   }
 
   const handleSendWhatsapp = async (fatura: Fatura) => {
-    try {
-      const cliente = clientes.find(c => c.id === fatura.cliente_id)
-      if (cliente) {
-        const pix = Number(fatura.valor) > 0 ? pixDaFatura(fatura) : undefined
-        const link = generateWhatsappLink(cliente.telefone, cliente.nome, fatura.data_vencimento, fatura.valor, pix)
-        window.open(link, '_blank')
+    const cliente = clientes.find(c => c.id === fatura.cliente_id)
+    if (!cliente) return
 
-        await faturaService.markWhatsappSent(fatura.id)
-        await loadData()
-      }
+    // Abre a aba já no clique (senão o navegador bloqueia o pop-up) e preenche o link depois
+    const aba = window.open('', '_blank')
+    try {
+      // Busca a fatura no banco no momento do envio: valor e Pix sempre atualizados
+      const atual = await faturaService.getById(fatura.id)
+      const pix = Number(atual.valor) > 0 ? pixDaFatura(atual) : undefined
+      const link = generateWhatsappLink(cliente.telefone, cliente.nome, atual.data_vencimento, atual.valor, pix)
+
+      if (aba) aba.location.href = link
+      else window.open(link, '_blank')
+
+      await faturaService.markWhatsappSent(fatura.id)
+      await loadData()
     } catch (error) {
-      console.error('Erro ao marcar WhatsApp:', error)
+      aba?.close()
+      console.error('Erro ao enviar WhatsApp:', error)
+      showNotification('Erro ao montar a mensagem de cobrança', 'error')
     }
   }
 
