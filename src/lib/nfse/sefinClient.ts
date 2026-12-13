@@ -201,7 +201,7 @@ function valorTag(xml: string, nome: string): string | undefined {
 
 /** Id do infNFSe = "NFS" + chave de acesso (50 dígitos). */
 export function chaveDoXmlNfse(xml: string): string | undefined {
-  return xml.match(/<(?:\w+:)?infNFSe[^>]*\sId="NFS(\d{50})"/)?.[1]
+  return xml.match(/<(?:\w+:)?infNFSe[^>]*\sId="NFS([0-9A-Za-z]{50})"/)?.[1]
 }
 
 export function dadosDoXmlNfse(xml: string) {

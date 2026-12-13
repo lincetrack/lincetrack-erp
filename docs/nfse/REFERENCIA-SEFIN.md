@@ -67,3 +67,6 @@ Erros da Sefin vêm como `{"tipoAmbiente", "dataHoraProcessamento", "erro": {"co
 - **E1229:** o XML precisa começar com `<?xml version="1.0" encoding="UTF-8"?>`.
 - **Erros:** `complemento` traz a mensagem do validador .NET (útil para E1235).
 - **E0715 com `OfflineRevocation` / `RevocationStatusUnknown`** na "AC Secretaria da Receita Federal do Brasil v4": o servidor da Sefin não conseguiu checar a LCR da cadeia. As LCRs estavam acessíveis e válidas no mesmo momento → problema do lado da Sefin; o XML já passou pelo esquema.
+- **E0625:** ME/EPP do Simples (`opSimpNac=3`) com ISS apurado pelo SN (`regApTribSN=1`) e sem retenção **não** informa `pAliq`.
+- **Primeira NFS-e autorizada** (homologação, 13/12/2026, série 999): HTTP 201. A chave de acesso é **alfanumérica** (`[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`, ex.: `...0999DRF35`), não só dígitos. A NFS-e traz `xNBS`, `procEmi`, `nDFSe` e o `emit` completo (nome/endereço do cadastro nacional).
+- **E0014** é o único código tratado como "DPS já processada" (o texto livre gerava falso positivo).

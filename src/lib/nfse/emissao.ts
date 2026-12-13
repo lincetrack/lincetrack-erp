@@ -321,7 +321,8 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
   }
 
   // DPS já processada antes (ex.: reenvio após timeout): reconcilia em vez de rejeitar
-  const duplicada = envio.erros.some(e => /E0014/i.test(e.codigo) || /j[aá].*(existe|gerad|process).*DPS|DPS.*j[aá]/i.test(e.descricao))
+  // Só pelo código: o texto livre gerava falso positivo (ex.: E0625 contém "seja" e casava com "já")
+  const duplicada = envio.erros.some(e => /^E0014$/i.test(String(e.codigo || '').trim()))
   if (duplicada) return reconciliarNfse(nota.id)
 
   const rejeitadaFinal = await atualizarNota(nota.id, { situacao: 'rejeitada', erros: paraErrosDb(envio.erros) })

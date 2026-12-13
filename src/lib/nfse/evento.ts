@@ -24,7 +24,7 @@ export interface DadosCancelamento {
 }
 
 export function montarPedidoCancelamento(d: DadosCancelamento): { id: string; xml: string } {
-  if (!/^\d{50}$/.test(d.chaveAcesso)) throw new Error('Chave de acesso da NFS-e inválida.')
+  if (!/^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/.test(d.chaveAcesso)) throw new Error('Chave de acesso da NFS-e inválida.')
   const just = d.justificativa.replace(/\s+/g, ' ').trim()
   if (just.length < 15 || just.length > 255) {
     throw new Error('A justificativa do cancelamento deve ter entre 15 e 255 caracteres.')

@@ -148,6 +148,20 @@ export function modeloDescricaoNota(descricaoServicoCadastrado: string | null | 
     : doServico.replace(/[\s.;,-]+$/, '') + COMPLEMENTO_DESCRICAO
 }
 
+/**
+ * Regra E0625 da SEFIN: ME/EPP do Simples (opSimpNac=3) com ISSQN apurado pelo SN
+ * (regApTribSN=1) e SEM retenção NÃO pode informar pAliq — a alíquota vem do Simples.
+ * Com retenção (tpRetISSQN=2) a alíquota é informada.
+ */
+export function informarAliquota(
+  p: { opSimpNac: number; regApTribSN?: number | null },
+  v: { aliquotaIss?: number | null; issRetido: boolean }
+): boolean {
+  if (v.aliquotaIss == null) return false
+  if (p.opSimpNac === 3 && Number(p.regApTribSN ?? 1) === 1 && !v.issRetido) return false
+  return true
+}
+
 // ---------------------------------------------------------------------------
 
 function tag(nome: string, valor: string | null | undefined): string {
@@ -251,7 +265,7 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     '<tribMun>' +
     '<tribISSQN>1</tribISSQN>' +
     `<tpRetISSQN>${v.issRetido ? 2 : 1}</tpRetISSQN>` +
-    (v.aliquotaIss != null ? `<pAliq>${decimal2(v.aliquotaIss)}</pAliq>` : '') +
+    (informarAliquota(p, v) ? `<pAliq>${decimal2(v.aliquotaIss!)}</pAliq>` : '') +
     '</tribMun>' +
     totTribXml(v) +
     '</trib>' +

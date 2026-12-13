@@ -46,7 +46,7 @@ describe('DPS', () => {
     expect(xml).toContain('<xNome>João &amp; Maria &lt;Teste&gt;</xNome>')
     expect(xml).toContain('<cNBS>118023000</cNBS>')
     expect(xml).toContain('<vServ>89.90</vServ>')
-    expect(xml).toContain('<pAliq>2.00</pAliq>')
+    expect(xml).not.toContain('<pAliq>') // E0625: SN ME/EPP sem retenção não informa alíquota
     expect(xml).toContain('<pTotTribSN>6.00</pTotTribSN>')
     expect(xml).toContain('<regApTribSN>1</regApTribSN>')
     expect(xml).not.toMatch(/<prest>(?:(?!<\/prest>).)*<xNome>/) // prestador emitente não informa nome
@@ -202,5 +202,16 @@ describe('modeloDescricaoNota', () => {
     expect(descricaoServico(m, { competencia: '12/2026', qtd_veiculos: 1, numero_fatura: 411, cliente: 'X' }))
       .toBe('LICENCIAMENTO DO USO SOFTWARE LINCETRACK PARA RASTREAMENTO VEICULAR - competência 12/2026 - Fatura nº 411')
     expect(modeloDescricaoNota('Serviço {competencia}', geral)).toBe('Serviço {competencia}')
+  })
+})
+
+describe('informarAliquota (E0625)', () => {
+  it('omite pAliq para ME/EPP do SN sem retenção; informa com retenção ou fora do SN', async () => {
+    const { informarAliquota } = await import('./dps')
+    expect(informarAliquota({ opSimpNac: 3, regApTribSN: 1 }, { aliquotaIss: 2, issRetido: false })).toBe(false)
+    expect(informarAliquota({ opSimpNac: 3, regApTribSN: 1 }, { aliquotaIss: 2, issRetido: true })).toBe(true)
+    expect(informarAliquota({ opSimpNac: 3, regApTribSN: 2 }, { aliquotaIss: 2, issRetido: false })).toBe(true)
+    expect(informarAliquota({ opSimpNac: 1 }, { aliquotaIss: 2, issRetido: false })).toBe(true)
+    expect(informarAliquota({ opSimpNac: 1 }, { aliquotaIss: null, issRetido: false })).toBe(false)
   })
 })
