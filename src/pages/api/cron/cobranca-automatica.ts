@@ -8,13 +8,22 @@ import {
   horaBrasil,
   janelasDoDia,
   regraDaConfig,
+  limiteDiarioDaConfig,
+  enviosAutomaticosHoje,
+  segundosDesdeUltimoEnvio,
+  aleatorio,
+  esperar,
+  INTERVALO_MINIMO_ENTRE_CLIENTES_S,
   Intervalo,
   TipoCobranca,
 } from '@/lib/cobranca'
 
 /**
- * Cobrança automática — chamada pelo pg_cron do Supabase a cada 2 min, 08:00–12:00 (Brasília).
- * Cada chamada envia até ENVIOS_POR_EXECUCAO clientes (intervalo entre eles), ~240 clientes/dia.
+ * Cobrança automática — chamada pelo pg_cron do Supabase a cada 1 min, 08:00–12:00 (Brasília).
+ * Proteção do número (ritmo humano): cada chamada envia NO MÁXIMO 1 cliente, depois de uma espera
+ * aleatória (0–15 s); nunca envia se o último envio (qualquer origem) foi há menos de 40 s; respeita
+ * o limite diário (automacao_config.limite_diario). Resultado: ~1 cliente/min em intervalos
+ * irregulares, até ~240/dia. Com o agendamento antigo (a cada 2 min) a capacidade cai para ~120/dia.
  *
  * Ordem: 1) cobrança (vence em até N dias; N = automacao_config.dias_antes_cobranca, 0 = no dia)
  *        2) recobrança (venceu há dias_recobranca dias, padrão 4)
@@ -29,10 +38,8 @@ const HORA_INICIO = 8
 const HORA_FIM = 12 // exclusivo: último envio até 11:59
 const MAX_TENTATIVAS = 3
 const STATUS_EM_ABERTO = ['pendente', 'atrasado']
-/** Clientes por execução. pg_net espera 30 s: 2 envios + intervalo cabem com folga. */
-const ENVIOS_POR_EXECUCAO = 2
-/** Intervalo entre clientes na mesma execução (anti-bloqueio do WhatsApp). */
-const INTERVALO_ENTRE_CLIENTES_MS = 12_000
+/** Espera aleatória no início de cada execução: quebra o ritmo de "minuto exato" do agendamento. */
+const ESPERA_INICIAL_MAX_MS = 15_000
 
 function autorizado(req: NextApiRequest): boolean {
   const secret = process.env.CRON_SECRET
@@ -141,28 +148,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     { tipo: 'recobranca', colunaEm: 'auto_recobranca_em', colunaTentativas: 'auto_recobranca_tentativas', faixa: janelas.recobranca },
   ]
 
-  // 4) WhatsApp precisa estar conectado — senão não consome tentativa
+  // 4) Limite diário (aquecimento de número novo / teto de segurança); o excedente sai nos dias seguintes
+  const limite = limiteDiarioDaConfig(cfg)
+  const enviadosHoje = await enviosAutomaticosHoje(hoje)
+  if (enviadosHoje >= limite) {
+    return res.status(200).json({ acao: 'nenhuma', motivo: `limite diário atingido (${enviadosHoje}/${limite})` })
+  }
+
+  // 5) Ritmo humano: espera aleatória e intervalo mínimo desde o último envio (inclusive manual)
+  await esperar(aleatorio(0, ESPERA_INICIAL_MAX_MS))
+  const desde = await segundosDesdeUltimoEnvio()
+  if (desde !== null && desde < INTERVALO_MINIMO_ENTRE_CLIENTES_S) {
+    return res.status(200).json({ acao: 'nenhuma', motivo: `último envio há ${Math.round(desde)} s (mínimo ${INTERVALO_MINIMO_ENTRE_CLIENTES_S} s)` })
+  }
+
+  // 6) WhatsApp precisa estar conectado — senão não consome tentativa
   const status = await zapiService.checkStatus()
   if (!status.connected) {
     return res.status(200).json({ acao: 'nenhuma', motivo: 'WhatsApp desconectado', detalhe: status.error })
   }
 
-  const resultados: Resultado[] = []
   try {
-    for (let i = 0; i < ENVIOS_POR_EXECUCAO; i++) {
-      if (i > 0) await new Promise(r => setTimeout(r, INTERVALO_ENTRE_CLIENTES_MS))
-      const r = await processarUma(etapas, cfg.data_inicio)
-      resultados.push(r)
-      if (r.acao === 'nenhuma' || r.acao === 'erro') break
-    }
+    return res.status(200).json(await processarUma(etapas, cfg.data_inicio))
   } catch (e: any) {
-    return res.status(500).json({ error: e?.message, resultados })
+    return res.status(500).json({ error: e?.message })
   }
-
-  const enviados = resultados.filter(r => r.acao === 'cobranca' || r.acao === 'recobranca')
-  return res.status(200).json(
-    enviados.length || resultados.some(r => r.acao === 'erro')
-      ? { acao: 'envios', enviados: enviados.length, resultados }
-      : resultados[0] ?? { acao: 'nenhuma', motivo: 'nada pendente para hoje' }
-  )
 }

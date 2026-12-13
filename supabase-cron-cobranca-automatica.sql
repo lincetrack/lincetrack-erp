@@ -7,7 +7,9 @@
 --   <CRON_SECRET>       -> mesmo valor da variável CRON_SECRET configurada na Vercel
 --
 -- Horário: pg_cron usa UTC. Brasília = UTC-3 (sem horário de verão).
---   '*/2 11-14 * * *'  =>  a cada 2 min, das 08:00 às 11:58 (Brasília), todos os dias
+--   '* 11-14 * * *'  =>  a cada 1 min, das 08:00 às 11:59 (Brasília), todos os dias
+--   Cada execução envia no máximo 1 cliente, após uma espera aleatória (ritmo irregular,
+--   ~1 cliente/min, até ~240/dia). O sistema garante pelo menos 40 s entre envios.
 -- =====================================================================
 
 CREATE EXTENSION IF NOT EXISTS pg_cron;
@@ -18,7 +20,7 @@ SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'cobranca-automatica
 
 SELECT cron.schedule(
   'cobranca-automatica',
-  '*/2 11-14 * * *',
+  '* 11-14 * * *',
   $$
   SELECT net.http_post(
     url := 'https://<DOMINIO_PRODUCAO>/api/cron/cobranca-automatica',
@@ -27,7 +29,7 @@ SELECT cron.schedule(
       'Authorization', 'Bearer <CRON_SECRET>'
     ),
     body := '{}'::jsonb,
-    timeout_milliseconds := 30000
+    timeout_milliseconds := 55000
   );
   $$
 );

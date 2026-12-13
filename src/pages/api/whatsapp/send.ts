@@ -1,6 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireUser } from '@/lib/apiAuth'
-import { supabaseAdmin, enviarMensagemFatura } from '@/lib/cobranca'
+import { supabaseAdmin, enviarMensagemFatura, segundosDesdeUltimoEnvio } from '@/lib/cobranca'
+
+/** Proteção do número: intervalo mínimo entre envios manuais (e com a automação). */
+const INTERVALO_MINIMO_MANUAL_S = 20
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const user = await requireUser(req, res)
@@ -22,6 +25,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (fatura.status === 'pago') {
     return res.status(400).json({ error: 'Fatura já está paga. Envio cancelado.' })
+  }
+
+  const desde = await segundosDesdeUltimoEnvio()
+  if (desde !== null && desde < INTERVALO_MINIMO_MANUAL_S) {
+    const aguardar = Math.ceil(INTERVALO_MINIMO_MANUAL_S - desde)
+    res.setHeader('Retry-After', String(aguardar))
+    return res.status(429).json({
+      error: `Aguarde ${aguardar} s antes do próximo envio (proteção do número de WhatsApp).`,
+      aguardar,
+    })
   }
 
   const result = await enviarMensagemFatura(fatura, tipo === 'recobranca' ? 'recobranca' : 'cobranca', 'manual')

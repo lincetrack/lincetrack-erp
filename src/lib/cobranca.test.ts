@@ -42,3 +42,17 @@ describe('janelasDoDia (cobrança automática)', () => {
     expect(montarMensagensCobranca(f, 'cobranca', '2027-01-10').mensagem).not.toContain('Vencimento:')
   })
 })
+
+describe('ritmo de envio', () => {
+  it('aleatorio fica no intervalo e limite diário tem padrão seguro', async () => {
+    const { aleatorio, limiteDiarioDaConfig, LIMITE_DIARIO_PADRAO } = await import('./cobranca')
+    for (let i = 0; i < 500; i++) {
+      const n = aleatorio(3000, 6000)
+      expect(n).toBeGreaterThanOrEqual(3000)
+      expect(n).toBeLessThanOrEqual(6000)
+    }
+    expect(limiteDiarioDaConfig({})).toBe(LIMITE_DIARIO_PADRAO)
+    expect(limiteDiarioDaConfig({ limite_diario: 30 })).toBe(30)
+    expect(limiteDiarioDaConfig({ limite_diario: 0 })).toBe(LIMITE_DIARIO_PADRAO)
+  })
+})

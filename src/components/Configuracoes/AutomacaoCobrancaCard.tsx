@@ -9,6 +9,8 @@ interface AutomacaoConfig {
   dias_recobranca?: number
   dias_antes_cobranca?: number
   antecipadaDisponivel?: boolean
+  limite_diario?: number
+  limiteDisponivel?: boolean
   hoje?: string
   domingo?: boolean
   pendentes?: {
@@ -82,6 +84,32 @@ export default function AutomacaoCobrancaCard() {
   }
   const [erroDias, setErroDias] = useState<string | null>(null)
 
+  const [limite, setLimite] = useState('250')
+  const [okLimite, setOkLimite] = useState(false)
+  const [erroLimite, setErroLimite] = useState<string | null>(null)
+  useEffect(() => {
+    if (config?.limite_diario != null) setLimite(String(config.limite_diario))
+  }, [config?.limite_diario])
+
+  const salvarLimite = async () => {
+    const n = Number(limite)
+    if (!Number.isInteger(n) || n < 1 || n > 1000) {
+      setErroLimite('Informe de 1 a 1000 clientes.')
+      return
+    }
+    setSaving(true)
+    setErroLimite(null)
+    setOkLimite(false)
+    try {
+      await salvar({ limite_diario: n })
+      setOkLimite(true)
+    } catch (e) {
+      setErroLimite(e instanceof Error ? e.message : 'Erro ao salvar')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const alternar = async () => {
     if (!config) return
     const novo = !config.ativo
@@ -113,7 +141,7 @@ export default function AutomacaoCobrancaCard() {
           <span className="text-2xl">⏰</span>
           <div>
             <h2 className="text-lg font-semibold text-gray-800">Cobrança Automática</h2>
-            <p className="text-sm text-gray-500">Envio diário via WhatsApp, das 08:00 às 12:00</p>
+            <p className="text-sm text-gray-500">Envio diário via WhatsApp, das 08:00 às 12:00, em ritmo humano</p>
           </div>
         </div>
         {!loading && config?.instalado && (
@@ -164,7 +192,11 @@ export default function AutomacaoCobrancaCard() {
                   enviada nos dias seguintes: a cobrança até a véspera da recobrança; a recobrança por mais 3 dias
                 </li>
                 <li>Depois disso a cobrança fica com o financeiro</li>
-                <li>Até 2 clientes a cada 2 minutos (~240 por dia); faturas pagas não recebem mensagem</li>
+                <li>
+                  Ritmo humano para proteger o número: 1 cliente por vez, com intervalos aleatórios (nunca menos de 40 s
+                  entre clientes), até ~240 por dia e no máximo <strong>{config.limite_diario ?? 250}</strong> por dia
+                </li>
+                <li>Faturas pagas não recebem mensagem</li>
                 <li>
                   Vale para faturas com vencimento a partir de{' '}
                   <strong>{config.data_inicio ? formatDate(config.data_inicio) : '-'}</strong>
@@ -213,6 +245,43 @@ export default function AutomacaoCobrancaCard() {
                 </p>
               )}
               {erroDias && <p className="text-sm text-red-600">{erroDias}</p>}
+            </div>
+
+            <div className="p-4 border rounded-lg space-y-2">
+              <label className="block text-sm font-medium text-gray-700" htmlFor="limite-diario">
+                Limite diário de clientes (proteção do número)
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  id="limite-diario"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  value={limite}
+                  disabled={!config.limiteDisponivel || saving}
+                  onChange={e => { setLimite(e.target.value.replace(/\D/g, '')); setOkLimite(false) }}
+                  className="w-28 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-gray-100"
+                />
+                <span className="text-sm text-gray-600">clientes por dia</span>
+                <button
+                  onClick={salvarLimite}
+                  disabled={!config.limiteDisponivel || saving || Number(limite) === config.limite_diario}
+                  className="px-3 py-2 rounded-lg text-sm bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50"
+                >
+                  {saving ? 'Salvando...' : 'Salvar'}
+                </button>
+                {okLimite && <span className="text-sm text-green-700">✓ Salvo</span>}
+              </div>
+              <p className="text-xs text-gray-500">
+                Número novo: comece com ~30 por dia e aumente aos poucos ao longo de algumas semanas. Número antigo, que já
+                conversa com os clientes: 250 é seguro. O que passar do limite sai nos dias seguintes.
+              </p>
+              {!config.limiteDisponivel && (
+                <p className="text-xs text-yellow-700">
+                  Para habilitar, rode <code>supabase-migration-whatsapp-limite-diario.sql</code> no SQL Editor do Supabase.
+                </p>
+              )}
+              {erroLimite && <p className="text-sm text-red-600">{erroLimite}</p>}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">

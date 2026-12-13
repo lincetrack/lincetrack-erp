@@ -50,6 +50,22 @@ export function vencimentosDoDia(hoje: string, atraso: number): string[] {
   return semana === 1 ? [base, somarDias(base, -1)] : [base]
 }
 
+// ---------------------------------------------------------------------------
+// Ritmo de envio (proteção do número de WhatsApp contra bloqueio)
+// ---------------------------------------------------------------------------
+
+/** Intervalo mínimo garantido entre envios de cobrança para clientes diferentes (qualquer origem). */
+export const INTERVALO_MINIMO_ENTRE_CLIENTES_S = 40
+/** Limite diário padrão de clientes na cobrança automática (automacao_config.limite_diario). */
+export const LIMITE_DIARIO_PADRAO = 250
+
+/** Inteiro aleatório entre min e max (inclusive). */
+export function aleatorio(min: number, max: number): number {
+  return min + Math.floor(Math.random() * (max - min + 1))
+}
+
+export const esperar = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
 /** Recobrança que não saiu no dia (WhatsApp fora, limite diário, domingo) é tentada por mais estes dias. */
 export const RETOMADA_RECOBRANCA_DIAS = 3
 
@@ -91,6 +107,34 @@ export function regraDaConfig(config: { dias_antes_cobranca?: number | null; dia
     diasAntes: Number.isInteger(diasAntes) && diasAntes >= 0 ? diasAntes : 0,
     diasRecobranca: Number.isInteger(diasRecobranca) && diasRecobranca > 0 ? diasRecobranca : 4,
   }
+}
+
+/** Limite diário de clientes (coluna pode não existir antes da migration). */
+export function limiteDiarioDaConfig(config: { limite_diario?: number | null }): number {
+  const n = Number(config.limite_diario ?? LIMITE_DIARIO_PADRAO)
+  return Number.isInteger(n) && n > 0 ? n : LIMITE_DIARIO_PADRAO
+}
+
+/** Clientes que já receberam cobrança/recobrança automática hoje (envios com sucesso). */
+export async function enviosAutomaticosHoje(hoje: string): Promise<number> {
+  const { count } = await supabaseAdmin
+    .from('whatsapp_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('origem', 'automatico')
+    .eq('status', 'sucesso')
+    .gte('created_at', `${hoje}T00:00:00-03:00`)
+  return count ?? 0
+}
+
+/** Segundos desde o último envio de WhatsApp registrado (qualquer origem); null se nunca houve. */
+export async function segundosDesdeUltimoEnvio(agora = new Date()): Promise<number | null> {
+  const { data } = await supabaseAdmin
+    .from('whatsapp_logs')
+    .select('created_at')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const ultimo = data?.[0]?.created_at
+  return ultimo ? (agora.getTime() - new Date(ultimo).getTime()) / 1000 : null
 }
 
 export type TipoCobranca = 'cobranca' | 'recobranca'
@@ -168,8 +212,9 @@ export async function enviarMensagemFatura(
     return { success: false, error: result.error || 'Falha ao enviar mensagem' }
   }
 
-  // Segunda mensagem só com o Pix Copia e Cola (ou o CNPJ), para copiar com um toque
-  await new Promise(resolve => setTimeout(resolve, 2000))
+  // Segunda mensagem só com o Pix Copia e Cola (ou o CNPJ), para copiar com um toque.
+  // Pausa aleatória (3–6 s), como alguém que envia e depois cola o código.
+  await esperar(aleatorio(3000, 6000))
   await zapiService.sendMessage(destination, segundaMensagem)
 
   return { success: true }

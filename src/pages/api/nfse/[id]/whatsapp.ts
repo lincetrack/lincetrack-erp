@@ -4,6 +4,10 @@ import { dbFiscal } from '@/lib/nfse/db'
 import { baixarPdf } from '@/lib/nfse/pdf'
 import { zapiService } from '@/services/zapiService'
 import { legendaNfse, nomeArquivoNfse } from '@/lib/nfse/mensagem'
+import { segundosDesdeUltimoEnvio } from '@/lib/cobranca'
+
+/** Proteção do número: intervalo mínimo entre envios de WhatsApp. */
+const INTERVALO_MINIMO_S = 20
 
 export const config = { maxDuration: 60 }
 
@@ -29,6 +33,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const { data: cliente } = await db.from('clientes').select('nome, telefone').eq('id', nota.cliente_id).single()
   const destino = process.env.WHATSAPP_TEST_NUMBER?.trim() || cliente?.telefone
   if (!destino) return res.status(422).json({ error: 'Cliente sem telefone cadastrado.' })
+
+  const desde = await segundosDesdeUltimoEnvio()
+  if (desde !== null && desde < INTERVALO_MINIMO_S) {
+    const aguardar = Math.ceil(INTERVALO_MINIMO_S - desde)
+    res.setHeader('Retry-After', String(aguardar))
+    return res.status(429).json({ error: `Aguarde ${aguardar} s antes do próximo envio (proteção do número de WhatsApp).` })
+  }
 
   let pdf: Buffer
   try {
