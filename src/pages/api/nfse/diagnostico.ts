@@ -25,25 +25,34 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       pedido === 'producao' || pedido === 'producao_restrita' ? pedido : config.ambiente
 
     const cert = await carregarCertificado()
-    const r = await testarConexao(ambiente, cert, config.prestador_codigo_ibge)
+    const t = await testarConexao(ambiente, cert, config.prestador_codigo_ibge)
 
-    const resumo = typeof r.corpo === 'string' ? r.corpo.slice(0, 500) : r.corpo
+    const ok = t.convenio.ok && t.sefinOk && t.aderenteEmissorNacional !== false
     let mensagem: string
-    if (r.ok) mensagem = 'Conexão com a SEFIN OK: certificado aceito e convênio do município consultado.'
-    else if (r.status === 401 || r.status === 403)
-      mensagem = 'A SEFIN recusou o acesso (certificado não aceito ou IP bloqueado).'
-    else if (r.status === 404) mensagem = 'Conectou, mas o município não foi encontrado/conveniado nesta consulta.'
-    else mensagem = `A SEFIN respondeu com HTTP ${r.status}.`
+    if (ok) {
+      mensagem = 'Conexão OK: certificado aceito, município conveniado ao Emissor Nacional e SEFIN respondendo.'
+    } else if ([t.convenio.status, t.sefin.status].some(s => s === 401 || s === 403 || s === 495 || s === 496)) {
+      mensagem = 'O governo recusou o acesso (certificado não aceito ou IP bloqueado).'
+    } else if (t.convenio.ok && t.aderenteEmissorNacional === false) {
+      mensagem = 'Conectou, mas o município não está aderente ao Emissor Nacional nesta consulta.'
+    } else if (!t.convenio.ok) {
+      mensagem = `A consulta do convênio do município respondeu HTTP ${t.convenio.status}.`
+    } else {
+      mensagem = `A SEFIN respondeu HTTP ${t.sefin.status} de forma inesperada.`
+    }
 
     return res.status(200).json({
-      ok: r.ok,
+      ok,
       ambiente,
       url: SEFIN_BASE_URL[ambiente],
-      status: r.status,
-      duracaoMs: r.duracaoMs,
+      status: ok ? 200 : (t.convenio.ok ? t.sefin.status : t.convenio.status),
+      duracaoMs: t.duracaoMs,
       regiao,
       mensagem,
-      resposta: resumo,
+      resposta: {
+        convenio: typeof t.convenio.corpo === 'string' ? t.convenio.corpo.slice(0, 300) : t.convenio.corpo,
+        sefin: typeof t.sefin.corpo === 'string' ? t.sefin.corpo.slice(0, 300) : t.sefin.corpo,
+      },
     })
   } catch (e: any) {
     const status = e instanceof CertificadoErro ? 400 : 200
