@@ -2,7 +2,7 @@ import type { AmbienteNfse } from '@/types'
 import { NAMESPACE_NFSE, VERSAO_APLICATIVO, VERSAO_LEIAUTE, dataHoraBrasilia, texto } from './dps'
 
 /**
- * Pedido de Registro de Evento — Cancelamento de NFS-e (e101101), leiaute 1.01.
+ * Pedido de Registro de Evento — Cancelamento de NFS-e (e101101), leiaute 1.02.
  * Id = "PRE" + chave de acesso (50) + código do evento (6) = 59 posições.
  */
 

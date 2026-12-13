@@ -1,12 +1,13 @@
 import type { AmbienteNfse } from '@/types'
 
 /**
- * Montagem da DPS (Declaração de Prestação de Serviço) — leiaute 1.01 (NT004 + NT007).
+ * Montagem da DPS (Declaração de Prestação de Serviço) — leiaute 1.02 (NT004 + NT007 + NT009).
  * Funções PURAS: recebem dados prontos e devolvem XML. Sem banco, sem rede.
- * Ordem dos elementos segue o XSD oficial em docs/nfse/xsd/v1.01 (a ordem importa).
+ * Ordem dos elementos segue o XSD oficial em docs/nfse/xsd/v1.02 (a ordem importa).
  */
 
-export const VERSAO_LEIAUTE = '1.01'
+/** Leiaute NT 009 (v1.02): a SEFIN não aceita mais 1.00/1.01 (E1235 em TVerNFSe). */
+export const VERSAO_LEIAUTE = '1.02'
 export const VERSAO_APLICATIVO = 'LinceTrack-1.0'
 export const NAMESPACE_NFSE = 'http://www.sped.fazenda.gov.br/nfse'
 
@@ -222,8 +223,8 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     '<cServ>' +
     `<cTribNac>${digitos(s.codigoTributacaoNacional)}</cTribNac>` +
     tag('cTribMun', digitos(s.codigoTributacaoMunicipal) || null) +
+    tag('cNBS', nbs.length === 9 ? nbs : null) + // v1.02: cNBS antes de xDescServ
     `<xDescServ>${texto(s.descricao, 2000)}</xDescServ>` +
-    tag('cNBS', nbs.length === 9 ? nbs : null) +
     '</cServ>' +
     '</serv>'
 
@@ -250,9 +251,11 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     `<nDPS>${d.numero}</nDPS>` +
     `<dCompet>${d.dataCompetencia}</dCompet>` +
     '<tpEmit>1</tpEmit>' +
+    '<finNFSe>0</finNFSe>' + // 0 = NFS-e regular
     `<cLocEmi>${d.municipioEmissor}</cLocEmi>` +
     prest +
     toma +
+    '<indDest>0</indDest>' + // 0 = destinatário é o próprio tomador
     serv +
     valores +
     '</infDPS>' +
