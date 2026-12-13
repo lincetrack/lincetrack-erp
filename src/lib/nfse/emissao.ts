@@ -235,8 +235,8 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
         }
       : null
 
-  let xmlAssinado: string
-  try {
+  /** Monta e assina; semEndereco = tomador sem o bloco de endereço (opcional p/ CPF). */
+  const montarAssinada = (semEndereco: boolean) => {
     const { xml } = montarDps({
       ambiente,
       dhEmi: new Date(Date.now() - 60_000), // margem p/ diferença de relógio com a SEFIN
@@ -256,7 +256,7 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
       tomador: {
         documento: cliente.cnpj,
         nome: cliente.nome,
-        endereco: enderecoDoCliente(cliente),
+        endereco: semEndereco ? null : enderecoDoCliente(cliente),
         telefone: cliente.telefone,
         email: cliente.email,
       },
@@ -276,7 +276,12 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
         percentuaisAproximados: percentuais,
       },
     })
-    xmlAssinado = assinarXml(xml, 'infDPS', cert)
+    return assinarXml(xml, 'infDPS', cert)
+  }
+
+  let xmlAssinado: string
+  try {
+    xmlAssinado = montarAssinada(false)
   } catch (e: any) {
     // Falha local (dados/assinatura): nada foi enviado, libera a fatura
     await atualizarNota(nota.id, {
@@ -289,8 +294,23 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
   await atualizarNota(nota.id, { xml_dps: xmlAssinado })
 
   let envio: Awaited<ReturnType<typeof enviarDps>>
+  const avisos: { codigo: string; descricao: string }[] = []
   try {
     envio = await enviarDps(ambiente, cert, xmlAssinado)
+
+    // E0245: o município do endereço não bate com o cadastro do CPF na Receita.
+    // Para pessoa física o endereço é opcional: reenvia a mesma DPS (não foi registrada) sem ele.
+    const cpf = String(cliente.cnpj || '').replace(/\D/g, '').length === 11
+    if (!envio.ok && cpf && envio.erros.some(e => String(e.codigo).trim() === 'E0245')) {
+      xmlAssinado = montarAssinada(true)
+      await atualizarNota(nota.id, { xml_dps: xmlAssinado })
+      envio = await enviarDps(ambiente, cert, xmlAssinado)
+      avisos.push({
+        codigo: 'E0245',
+        descricao:
+          'Endereço do tomador omitido: a cidade do cadastro não confere com a registrada no CPF na Receita Federal.',
+      })
+    }
   } catch (e: any) {
     const mensagem =
       e instanceof SefinErroRede
@@ -307,9 +327,9 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
       numero_nfse: dados.numeroNfse || null,
       xml_nfse: envio.retorno.xmlNfse,
       data_emissao: dados.dataProcessamento || new Date().toISOString(),
-      erros: envio.retorno.alertas.length ? paraErrosDb(envio.retorno.alertas) : null,
+      erros: envio.retorno.alertas.length || avisos.length ? paraErrosDb([...avisos, ...envio.retorno.alertas]) : null,
     })
-    return { situacao: 'emitida', nota: emitida, alertas: envio.retorno.alertas }
+    return { situacao: 'emitida', nota: emitida, alertas: [...avisos, ...envio.retorno.alertas] }
   }
 
   if (envio.ok || envio.status >= 500 || envio.status === 0) {
