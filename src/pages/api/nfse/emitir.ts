@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireUser } from '@/lib/apiAuth'
 import { emitirNfse } from '@/lib/nfse/emissao'
 import { responderErro } from '@/lib/nfse/respostaApi'
+import { garantirPdf } from '@/lib/nfse/pdf'
 
 export const config = { maxDuration: 60 }
 
@@ -19,7 +20,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const { faturaId } = req.body || {}
   if (!faturaId || typeof faturaId !== 'string') return res.status(400).json({ error: 'Informe faturaId.' })
   try {
-    return res.status(200).json(await emitirNfse(faturaId, user.id))
+    const resultado = await emitirNfse(faturaId, user.id)
+    if (resultado.situacao === 'emitida') {
+      // PDF é conveniência: falha aqui não afeta a nota (gera de novo sob demanda)
+      await garantirPdf(resultado.nota.id).catch(e => console.error('PDF NFS-e:', e?.message))
+    }
+    return res.status(200).json(resultado)
   } catch (e) {
     return responderErro(res, e)
   }

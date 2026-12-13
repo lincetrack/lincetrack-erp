@@ -5,6 +5,7 @@ import { useRouter } from 'next/router'
 const menuItems = [
   { name: 'Dashboard', path: '/dashboard', icon: '📊' },
   { name: 'Faturas', path: '/faturas', icon: '💵' },
+  { name: 'Notas Fiscais', path: '/notas-fiscais', icon: '🧾' },
   { name: 'Despesas', path: '/despesas', icon: '💸' },
   { name: 'Clientes', path: '/clientes', icon: '👥' },
   { name: 'Contratos', path: '/contratos', icon: '📝' },

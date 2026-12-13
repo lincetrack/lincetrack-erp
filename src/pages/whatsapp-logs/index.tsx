@@ -7,7 +7,7 @@ interface WhatsAppLog {
   fatura_id: string | null
   cliente_nome: string
   telefone: string
-  tipo: 'cobranca' | 'recobranca'
+  tipo: 'cobranca' | 'recobranca' | 'nfse'
   status: 'sucesso' | 'erro'
   erro: string | null
   created_at: string
@@ -127,9 +127,11 @@ export default function WhatsAppLogsPage() {
                         <span className={`px-2 py-1 rounded-full text-xs font-bold ${
                           log.tipo === 'recobranca'
                             ? 'bg-orange-100 text-orange-700'
-                            : 'bg-blue-100 text-blue-700'
+                            : log.tipo === 'nfse'
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-blue-100 text-blue-700'
                         }`}>
-                          {log.tipo === 'recobranca' ? 'Recobranca' : 'Cobranca'}
+                          {log.tipo === 'recobranca' ? 'Recobranca' : log.tipo === 'nfse' ? 'NFS-e' : 'Cobranca'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">

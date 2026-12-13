@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import MainLayout from '@/components/Layout/MainLayout'
 import { apiFetch } from '@/lib/apiFetch'
 import { pixDaFatura } from '@/lib/pix'
@@ -7,6 +8,7 @@ import { Fatura, Cliente } from '@/types'
 import { formatCurrency, formatDate, generateWhatsappLink, hojeSaoPaulo } from '@/utils/formatters'
 import { faturaService } from '@/services/faturaService'
 import { clienteService } from '@/services/clienteService'
+import { emitirNota, notasPorFaturas, NfseApiError, NfseLista } from '@/services/nfseService'
 
 export default function FaturasPage() {
   // Helper para obter o mês atual no formato YYYY-MM
@@ -52,6 +54,9 @@ export default function FaturasPage() {
   // Carregar do Supabase
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [faturas, setFaturas] = useState<Fatura[]>([])
+  const [notasFatura, setNotasFatura] = useState<Record<string, NfseLista>>({})
+  const [nfseEmitir, setNfseEmitir] = useState<Fatura | null>(null)
+  const [nfseEmitindo, setNfseEmitindo] = useState(false)
 
   useEffect(() => {
     loadData()
@@ -68,6 +73,12 @@ export default function FaturasPage() {
       ])
       setClientes(clientesData)
       setFaturas(faturasData)
+      // Notas fiscais das faturas pagas (uma consulta só); falha não impede a página
+      try {
+        setNotasFatura(await notasPorFaturas(faturasData.filter(f => f.status === 'pago').map(f => f.id)))
+      } catch (err) {
+        console.error('Erro ao carregar NFS-e das faturas:', err)
+      }
     } catch (error) {
       console.error('Erro ao carregar dados:', error)
       showNotification('Erro ao carregar dados')
@@ -80,6 +91,31 @@ export default function FaturasPage() {
     setNotificationType(type)
     setNotification(message)
     setTimeout(() => setNotification(null), 4000)
+  }
+
+  const confirmarEmissaoNfse = async () => {
+    if (!nfseEmitir) return
+    setNfseEmitindo(true)
+    try {
+      const r = await emitirNota(nfseEmitir.id)
+      if (r.situacao === 'emitida') {
+        showNotification(`NFS-e nº ${r.nota.numero_nfse} emitida para ${nfseEmitir.cliente_nome}!`)
+      } else if (r.situacao === 'rejeitada') {
+        showNotification(
+          'Nota rejeitada: ' + r.erros.map(e => `${e.codigo ?? ''} ${e.descricao ?? ''}`.trim()).join('; '),
+          'error'
+        )
+      } else {
+        showNotification(r.mensagem || 'Nota em processamento. Verifique em Notas Fiscais.')
+      }
+      setNfseEmitir(null)
+      await loadData()
+    } catch (error) {
+      const det = error instanceof NfseApiError && error.detalhes.length ? ` (${error.detalhes.join('; ')})` : ''
+      showNotification((error instanceof Error ? error.message : 'Erro ao emitir NFS-e') + det, 'error')
+    } finally {
+      setNfseEmitindo(false)
+    }
   }
 
   const handleSendViaApi = async (fatura: Fatura, tipo: 'cobranca' | 'recobranca') => {
@@ -611,6 +647,9 @@ export default function FaturasPage() {
                     Status
                   </th>
                   <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider print:hidden">
+                    NFS-e
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider print:hidden">
                     WhatsApp
                   </th>
                   <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider print:hidden">
@@ -621,7 +660,7 @@ export default function FaturasPage() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredFaturas.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
+                    <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
                       Nenhuma fatura encontrada para este período. Clique em &quot;Gerar Faturas&quot; para criar.
                     </td>
                   </tr>
@@ -654,6 +693,41 @@ export default function FaturasPage() {
                         {fatura.status === 'pago' && fatura.data_pagamento && (
                           <div className="text-xs text-gray-500 mt-1">{formatDate(fatura.data_pagamento)}</div>
                         )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-xs print:hidden">
+                        {(() => {
+                          if (fatura.status !== 'pago') return <span className="text-gray-400">—</span>
+                          const nota = notasFatura[fatura.id]
+                          if (nota?.situacao === 'emitida') {
+                            return (
+                              <Link href="/notas-fiscais" className="text-green-600 font-medium hover:underline">
+                                nº {nota.numero_nfse} ✓
+                              </Link>
+                            )
+                          }
+                          if (nota?.situacao === 'processando') {
+                            return (
+                              <Link href="/notas-fiscais" className="bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-bold">
+                                ⏳ processando
+                              </Link>
+                            )
+                          }
+                          return (
+                            <div className="flex flex-col items-center gap-1">
+                              {nota?.situacao === 'rejeitada' && (
+                                <Link href="/notas-fiscais" className="bg-red-100 text-red-700 px-2 py-1 rounded-full font-bold">
+                                  ⚠ rejeitada
+                                </Link>
+                              )}
+                              <button
+                                onClick={() => setNfseEmitir(fatura)}
+                                className="bg-primary-600 hover:bg-primary-700 text-white px-2 py-1 rounded transition-colors"
+                              >
+                                Emitir
+                              </button>
+                            </div>
+                          )
+                        })()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center print:hidden">
                         {fatura.enviado_whatsapp ? (
@@ -981,6 +1055,35 @@ export default function FaturasPage() {
                 className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
               >
                 Salvar Alterações
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {nfseEmitir && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-3">Emitir NFS-e</h3>
+            <div className="text-sm text-gray-700 space-y-1">
+              <p><span className="text-gray-500">Cliente:</span> <strong>{nfseEmitir.cliente_nome}</strong></p>
+              <p><span className="text-gray-500">Valor:</span> <strong>{formatCurrency(nfseEmitir.valor)}</strong></p>
+            </div>
+            <p className="text-xs text-gray-500 mt-3">A nota será enviada ao governo (Portal Nacional da NFS-e).</p>
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setNfseEmitir(null)}
+                disabled={nfseEmitindo}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmarEmissaoNfse}
+                disabled={nfseEmitindo}
+                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-primary-300 transition-colors"
+              >
+                {nfseEmitindo ? '⏳ Emitindo...' : 'Emitir'}
               </button>
             </div>
           </div>

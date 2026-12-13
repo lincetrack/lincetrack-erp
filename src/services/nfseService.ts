@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { apiFetch } from '@/lib/apiFetch'
-import type { AmbienteNfse, NfseConfig, NfseServico } from '@/types'
+import type { AmbienteNfse, Nfse, NfseConfig, NfseServico, SituacaoNfse } from '@/types'
 
 export interface CertificadoInfo {
   instalado: boolean
@@ -137,4 +137,213 @@ export async function salvarServico(servico: ServicoInput): Promise<NfseServico>
 export async function excluirServico(id: string): Promise<void> {
   const { error } = await supabase.from('nfse_servicos').delete().eq('id', id)
   if (error) throw new Error(error.message)
+}
+
+// ---------------------------------------------------------------------------
+// Operação de notas
+// ---------------------------------------------------------------------------
+
+/** Colunas de lista: nunca traz xml_* (pesados). */
+const COLUNAS_LISTA =
+  'id, fatura_id, cliente_id, servico_id, ambiente, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, competencia, data_emissao, valor_servico, aliquota_iss, valor_iss, tomador_documento, tomador_nome, descricao, erros, pdf_path, motivo_cancelamento, emitido_por, cancelado_por, cancelado_em, created_at, updated_at'
+
+export type NfseLista = Omit<Nfse, 'xml_dps' | 'xml_nfse' | 'xml_evento_cancelamento'>
+
+export interface ErroEmissao {
+  codigo?: string
+  descricao?: string
+  complemento?: string
+}
+
+export type ResultadoEmissao =
+  | { situacao: 'emitida'; nota: NfseLista; alertas?: string[] }
+  | { situacao: 'rejeitada'; nota: NfseLista; erros: ErroEmissao[] }
+  | { situacao: 'processando'; nota: NfseLista; mensagem?: string }
+
+export interface ItemValidacao {
+  faturaId: string
+  ok: boolean
+  bloqueios: string[]
+  avisos: string[]
+  notaAtiva?: { id: string; situacao: SituacaoNfse; numero_nfse: string | null } | null
+  tomador?: { nome: string; documento: string }
+  valor?: number
+}
+
+export interface ValidacaoResposta {
+  configBloqueios: string[]
+  itens: ItemValidacao[]
+}
+
+/** Erro de API com a lista de detalhes (ex.: bloqueios 422). */
+export class NfseApiError extends Error {
+  detalhes: string[]
+  status: number
+  constructor(message: string, status: number, detalhes: string[] = []) {
+    super(message)
+    this.status = status
+    this.detalhes = detalhes
+  }
+}
+
+async function lerJsonNfse<T>(res: Response, fallback: string): Promise<T> {
+  let data: any = null
+  try {
+    data = await res.json()
+  } catch {
+    // corpo não-JSON
+  }
+  if (!res.ok) {
+    throw new NfseApiError(data?.error || fallback, res.status, Array.isArray(data?.detalhes) ? data.detalhes : [])
+  }
+  return data as T
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+export async function validarFaturas(faturaIds: string[]): Promise<ValidacaoResposta> {
+  const res = await apiFetch('/api/nfse/validar', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ faturaIds }),
+  })
+  return lerJsonNfse(res, 'Erro ao validar faturas')
+}
+
+export async function emitirNota(faturaId: string): Promise<ResultadoEmissao> {
+  const res = await apiFetch('/api/nfse/emitir', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ faturaId }),
+  })
+  return lerJsonNfse(res, 'Erro ao emitir NFS-e')
+}
+
+export async function reconciliarNota(id: string): Promise<ResultadoEmissao> {
+  const res = await apiFetch(`/api/nfse/${id}/reconciliar`, { method: 'POST' })
+  return lerJsonNfse(res, 'Erro ao verificar NFS-e')
+}
+
+export async function cancelarNota(
+  id: string,
+  codigoMotivo: 1 | 2 | 9,
+  justificativa: string
+): Promise<{ situacao: 'cancelada'; nota: NfseLista }> {
+  const res = await apiFetch(`/api/nfse/${id}/cancelar`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ codigoMotivo, justificativa }),
+  })
+  return lerJsonNfse(res, 'Erro ao cancelar NFS-e')
+}
+
+async function baixarBlob(res: Response, fallbackNome: string): Promise<void> {
+  if (!res.ok) {
+    let msg = 'Erro ao baixar arquivo'
+    try {
+      msg = (await res.json())?.error || msg
+    } catch {
+      // ignora
+    }
+    throw new Error(msg)
+  }
+  const cd = res.headers.get('Content-Disposition') || ''
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)
+  const nome = m ? decodeURIComponent(m[1]) : fallbackNome
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
+export async function baixarXml(id: string, tipo: 'nfse' | 'dps' | 'cancelamento' = 'nfse'): Promise<void> {
+  const res = await apiFetch(`/api/nfse/${id}/xml?tipo=${tipo}`)
+  await baixarBlob(res, `nfse-${tipo}-${id}.xml`)
+}
+
+export async function obterUrlPdf(id: string): Promise<string> {
+  const res = await apiFetch(`/api/nfse/${id}/pdf`)
+  const data = await lerJsonNfse<{ url: string }>(res, 'Erro ao gerar PDF da NFS-e')
+  return data.url
+}
+
+export async function enviarNotaWhatsapp(id: string): Promise<void> {
+  const res = await apiFetch(`/api/nfse/${id}/whatsapp`, { method: 'POST' })
+  await lerJsonNfse(res, 'Erro ao enviar NFS-e por WhatsApp')
+}
+
+export async function exportarNotas(mes: string, base: 'emissao' | 'competencia'): Promise<void> {
+  const res = await apiFetch(`/api/nfse/exportar?mes=${mes}&base=${base}`)
+  await baixarBlob(res, `nfse-${mes}.zip`)
+}
+
+/** Limites do mês (America/Sao_Paulo, UTC-3) em ISO. mes = YYYY-MM. */
+function limitesDoMes(mes: string): { ini: string; fim: string } {
+  const [a, m] = mes.split('-').map(Number)
+  const prox = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
+  return { ini: `${mes}-01T00:00:00-03:00`, fim: `${prox}-01T00:00:00-03:00` }
+}
+
+export async function ambienteAtual(): Promise<AmbienteNfse> {
+  return (await getConfig()).config.ambiente
+}
+
+/**
+ * Lista notas do ambiente informado. Filtro de mês: pela data_emissao quando existir
+ * (nota emitida/cancelada); senão (processando/rejeitada, sem data_emissao) pela created_at.
+ * Nunca seleciona xml_*.
+ */
+export async function listarNotas(filtros: {
+  mes?: string
+  situacao?: SituacaoNfse | 'todas'
+  clienteId?: string
+  clienteBusca?: string
+  ambiente: AmbienteNfse
+}): Promise<NfseLista[]> {
+  let q = supabase.from('nfses').select(COLUNAS_LISTA).eq('ambiente', filtros.ambiente)
+  if (filtros.mes) {
+    const { ini, fim } = limitesDoMes(filtros.mes)
+    q = q.or(
+      `and(data_emissao.gte.${ini},data_emissao.lt.${fim}),and(data_emissao.is.null,created_at.gte.${ini},created_at.lt.${fim})`
+    )
+  }
+  if (filtros.situacao && filtros.situacao !== 'todas') q = q.eq('situacao', filtros.situacao)
+  if (filtros.clienteId) q = q.eq('cliente_id', filtros.clienteId)
+  if (filtros.clienteBusca?.trim()) q = q.ilike('tomador_nome', `%${filtros.clienteBusca.trim()}%`)
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(1000)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as unknown as NfseLista[]
+}
+
+/**
+ * Nota mais relevante por fatura no ambiente atual: emitida/processando (ativas) têm prioridade;
+ * senão a mais recente (rejeitada/cancelada).
+ */
+export async function notasPorFaturas(
+  faturaIds: string[],
+  ambiente?: AmbienteNfse
+): Promise<Record<string, NfseLista>> {
+  if (!faturaIds.length) return {}
+  const amb = ambiente ?? (await ambienteAtual())
+  const resultado: Record<string, NfseLista> = {}
+  const ativa = (n: NfseLista) => n.situacao === 'emitida' || n.situacao === 'processando'
+  for (let i = 0; i < faturaIds.length; i += 200) {
+    const { data, error } = await supabase
+      .from('nfses')
+      .select(COLUNAS_LISTA)
+      .eq('ambiente', amb)
+      .in('fatura_id', faturaIds.slice(i, i + 200))
+      .order('created_at', { ascending: false })
+    if (error) throw new Error(error.message)
+    for (const n of (data ?? []) as unknown as NfseLista[]) {
+      const atual = resultado[n.fatura_id]
+      if (!atual || (!ativa(atual) && ativa(n))) resultado[n.fatura_id] = n
+    }
+  }
+  return resultado
 }

@@ -39,7 +39,7 @@ lincetrack-erp/
 | Propostas Comerciais | Completo | `/propostas` |
 | Aniversariantes | Completo | `/aniversariantes` |
 | Relatórios | Completo | `/relatorios` |
-| NFS-e (Padrão Nacional) | Em desenvolvimento — ver `docs/nfse/` | `/configuracoes/fiscal` |
+| NFS-e (Padrão Nacional) | Em homologação — ver `docs/nfse/` | `/notas-fiscais`, `/configuracoes/fiscal` |
 | Autenticação | Completo | `/login` |
 | Vendas | Stub | `/vendas` |
 | Produtos | Stub | `/produtos` |

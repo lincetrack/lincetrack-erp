@@ -69,6 +69,55 @@ export const zapiService = {
   },
 
   /**
+   * Envia um documento (ex.: PDF da NFS-e) pela API Omni.
+   * content.type = DOCUMENT; o arquivo vai em attachments[].url como https ou
+   * data URI base64 ("data:application/pdf;base64,..."). Nome SEM extensão.
+   */
+  async sendDocument(
+    phone: string,
+    arquivo: { base64: string; nome: string; extensao?: string; mime?: string; legenda?: string }
+  ): Promise<{ success: boolean; error?: string }> {
+    if (!ZAPI_CHANNEL_ID || !ZAPI_TOKEN) {
+      return { success: false, error: 'Z-API não configurado. Defina ZAPI_CHANNEL_ID e ZAPI_TOKEN nas variáveis de ambiente.' }
+    }
+    const cleanPhone = phone.replace(/\D/g, '')
+    const formattedPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`
+    const extensao = arquivo.extensao || 'pdf'
+    const mime = arquivo.mime || 'application/pdf'
+
+    try {
+      const response = await fetch(`${ZAPI_BASE_URL}/messages`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          recipient: { identifier: formattedPhone },
+          content: {
+            type: 'DOCUMENT',
+            attachments: [
+              {
+                url: `data:${mime};base64,${arquivo.base64}`,
+                name: arquivo.nome,
+                extension: extensao,
+                ...(arquivo.legenda ? { caption: arquivo.legenda.slice(0, 1024) } : {}),
+              },
+            ],
+          },
+        }),
+      })
+
+      if (!response.ok) {
+        const data = await safeJson(response)
+        return { success: false, error: `HTTP ${response.status}: ${extractError(data)}` }
+      }
+      const data = await safeJson(response)
+      if (data?.messageId || data?.id || data?.zapiMessageId) return { success: true }
+      return { success: false, error: extractError(data) || 'Resposta inesperada da Z-API' }
+    } catch (error) {
+      return { success: false, error: String(error) }
+    }
+  },
+
+  /**
    * Status da conexão do canal WhatsApp Web (Z_API_WHATSAPP).
    * GET /v1/channels/{id}/zapi/status -> { connected, session, smartphoneConnected, error }
    * Quando conectado, busca o número em GET /v1/channels/{id}/zapi/device.
