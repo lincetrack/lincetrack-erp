@@ -18,3 +18,15 @@ describe('DANFSe', () => {
     await expect(gerarDanfse('<x/>')).rejects.toThrow(/infNFSe/)
   })
 })
+
+describe('NFS-e de exemplo (simulador)', () => {
+  it('gera PDF fictício e legenda com o primeiro nome', async () => {
+    const { nfseExemploXml } = await import('./exemplo')
+    const { legendaNfse } = await import('./mensagem')
+    const ex = nfseExemploXml(new Date('2026-12-13T15:00:00Z'))
+    expect(ex.competencia).toBe('2026-12-01')
+    const pdf = await gerarDanfse(ex.xml)
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(legendaNfse(ex.tomador, ex.numero, ex.competencia)).toMatch(/^Olá, Cliente!.*nº 999.*12\/2026/s)
+  })
+})
