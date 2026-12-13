@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS nfse_config (
   serie_dps VARCHAR(5) NOT NULL DEFAULT '1',
   proximo_numero_dps BIGINT NOT NULL DEFAULT 1 CHECK (proximo_numero_dps > 0),
   servico_padrao_id UUID REFERENCES nfse_servicos(id),
-  modelo_descricao TEXT NOT NULL DEFAULT 'Monitoramento e rastreamento veicular - competência {competencia} - {qtd_veiculos} veículo(s) - Fatura nº {numero_fatura}',
+  modelo_descricao TEXT NOT NULL DEFAULT 'Rastreamento veicular - competência {competencia} - {qtd_veiculos} veículo(s) - Fatura nº {numero_fatura}',
   competencia_base TEXT NOT NULL DEFAULT 'vencimento'
     CHECK (competencia_base IN ('vencimento','pagamento')),
   cert_titular TEXT,

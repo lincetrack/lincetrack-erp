@@ -23,7 +23,7 @@ export function nfseExemploXml(agora = new Date()): { xml: string; numero: strin
       servico: {
         municipioPrestacao: '4115200',
         codigoTributacaoNacional: '110501',
-        descricao: `Monitoramento e rastreamento veicular - competência ${mes}/${ano} - 1 veículo(s) - Fatura nº 9999 (EXEMPLO)`,
+        descricao: `Rastreamento veicular - competência ${mes}/${ano} - 1 veículo(s) - Fatura nº 9999 (EXEMPLO)`,
         nbs: '118023000',
       },
       valores: { valorServico: 0.01, issRetido: false, aliquotaIss: 2, percentualSimplesNacional: 6 },
