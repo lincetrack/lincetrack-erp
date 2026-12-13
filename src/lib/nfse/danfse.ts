@@ -120,7 +120,7 @@ export async function gerarDanfse(xmlNfse: string, opcoes: OpcoesDanfse = {}): P
   const larguraId = W - qrTam - 4
   const yId = y
   pdf.setFont('helvetica', 'bold').setFontSize(6).text('CHAVE DE ACESSO DA NFS-e', M, y + 2.5)
-  pdf.setFont('courier', 'bold').setFontSize(8).text(chave.replace(/(\d{5})/g, '$1 ').trim(), M, y + 6)
+  pdf.setFont('courier', 'bold').setFontSize(8).text(chave.replace(/(\w{5})/g, '$1 ').trim(), M, y + 6)
   y += 8
   linha(
     [
