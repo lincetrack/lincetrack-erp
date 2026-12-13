@@ -28,6 +28,9 @@ interface Linha {
   selecionada: boolean
   exec: 'aguardando' | 'executando' | 'ok' | 'erro' | 'processando'
   resultado?: string
+  /** Fatura que já tem NFS-e ativa (emitida/processando) neste ambiente: aparece, mas não pode ser emitida de novo. */
+  existente?: { numero: string | null; situacao: 'emitida' | 'processando' }
+  numeroFatura?: number
 }
 
 function limitesMes(mes: string) {
@@ -45,6 +48,7 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
   const [emitindo, setEmitindo] = useState(false)
   const [terminou, setTerminou] = useState(false)
   const [tentou, setTentou] = useState(false)
+  const [naoPagas, setNaoPagas] = useState(0)
   const parar = useRef(false)
 
   const carregar = useCallback(async () => {
@@ -52,22 +56,28 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
     setErroCarga(null)
     setTerminou(false)
     try {
+      // Só as faturas DO MÊS escolhido (pelo vencimento, como na tela de Faturas).
+      // Pagamento atrasado de mês anterior: abra aquele mês para emitir.
       const { ini, fim } = limitesMes(mes)
       const { data, error } = await supabase
         .from('faturas')
-        .select('id, cliente_id, cliente_nome, valor, data_pagamento')
-        .eq('status', 'pago')
-        .gte('data_pagamento', ini)
-        .lte('data_pagamento', fim)
+        .select('id, numero_fatura, cliente_id, cliente_nome, valor, status')
+        .gte('data_vencimento', ini)
+        .lte('data_vencimento', fim)
         .order('cliente_nome')
       if (error) throw new Error(error.message)
-      const faturas = (data ?? []) as { id: string; cliente_id: string; cliente_nome: string; valor: number }[]
+      const doMes = (data ?? []) as { id: string; numero_fatura: number; cliente_id: string; cliente_nome: string; valor: number; status: string }[]
+      const faturas = doMes.filter(f => f.status === 'pago')
+      setNaoPagas(doMes.length - faturas.length)
 
+      // Anti-duplicidade: fatura com nota emitida/processando neste ambiente nunca é reenviada
+      // (o servidor também recusa com 409 e há índice único no banco).
       const notas = await notasPorFaturas(faturas.map(f => f.id), ambiente)
-      const elegiveis = faturas.filter(f => {
-        const n = notas[f.id]
-        return !(n && (n.situacao === 'emitida' || n.situacao === 'processando'))
-      })
+      const ativa = (id: string) => {
+        const n = notas[id]
+        return n && (n.situacao === 'emitida' || n.situacao === 'processando') ? n : null
+      }
+      const elegiveis = faturas.filter(f => !ativa(f.id))
 
       let itens: ItemValidacao[] = []
       let bloq: string[] = []
@@ -78,18 +88,24 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
       }
       setConfigBloqueios(bloq)
       setLinhas(
-        elegiveis.map(f => {
-          const item = itens.find(i => i.faturaId === f.id)
-          return {
-            faturaId: f.id,
-            clienteId: f.cliente_id,
-            clienteNome: f.cliente_nome,
-            valor: Number(item?.valor ?? f.valor),
-            item,
-            selecionada: !!item?.ok,
-            exec: 'aguardando' as const,
-          }
-        })
+        faturas
+          .map((f): Linha => {
+            const n = ativa(f.id)
+            const item = itens.find(i => i.faturaId === f.id)
+            return {
+              faturaId: f.id,
+              clienteId: f.cliente_id,
+              clienteNome: f.cliente_nome,
+              numeroFatura: f.numero_fatura,
+              valor: Number(item?.valor ?? f.valor),
+              item: n ? undefined : item,
+              selecionada: !n && !!item?.ok,
+              exec: 'aguardando',
+              existente: n ? { numero: n.numero_nfse, situacao: n.situacao as 'emitida' | 'processando' } : undefined,
+            }
+          })
+          // pendentes de emissão primeiro, já emitidas no fim
+          .sort((a, b) => Number(!!a.existente) - Number(!!b.existente))
       )
     } catch (e) {
       setErroCarga(e instanceof Error ? e.message : 'Erro ao carregar faturas')
@@ -106,7 +122,8 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
   const atualizar = (faturaId: string, patch: Partial<Linha>) =>
     setLinhas(prev => prev.map(l => (l.faturaId === faturaId ? { ...l, ...patch } : l)))
 
-  const selecionadas = linhas.filter(l => l.selecionada && l.exec === 'aguardando')
+  const selecionadas = linhas.filter(l => l.selecionada && !l.existente && l.exec === 'aguardando')
+  const jaEmitidas = linhas.filter(l => l.existente).length
   const totalSelecionado = selecionadas.reduce((s, l) => s + l.valor, 0)
   const bloqueadoGlobal = configBloqueios.length > 0
 
@@ -166,7 +183,7 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <h2 className="text-2xl font-bold text-gray-800">Emitir notas do mês</h2>
           <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-600">Pagas em</label>
+            <label className="text-sm text-gray-600">Faturas de</label>
             <input
               type="month"
               value={mes}
@@ -204,9 +221,16 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
           </div>
         ) : linhas.length === 0 ? (
           <p className="py-8 text-center text-gray-500">
-            Nenhuma fatura paga neste mês sem nota fiscal ativa.
+            Nenhuma fatura paga com vencimento neste mês.
+            {naoPagas > 0 && <> ({naoPagas} ainda não paga{naoPagas === 1 ? '' : 's'})</>}
           </p>
         ) : (
+          <>
+          <p className="mb-2 text-sm text-gray-600">
+            Faturas pagas com vencimento neste mês: <strong>{linhas.length}</strong>
+            {jaEmitidas > 0 && <> · <span className="text-green-700">{jaEmitidas} já com nota (não serão emitidas de novo)</span></>}
+            {naoPagas > 0 && <> · <span className="text-gray-500">{naoPagas} não paga{naoPagas === 1 ? '' : 's'} (fora da lista)</span></>}
+          </p>
           <div className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -223,7 +247,7 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
                         title="Selecionar todas as aptas"
                       />
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cliente</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cliente / Fatura</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Valor</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pendências / Resultado</th>
                   </tr>
@@ -232,9 +256,9 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
                   {linhas.map(l => {
                     const bloqueios = l.item?.bloqueios ?? []
                     const avisos = l.item?.avisos ?? []
-                    const desabilitada = !l.item?.ok || emitindo || bloqueadoGlobal || (l.exec !== 'aguardando' && l.exec !== 'erro')
+                    const desabilitada = !!l.existente || !l.item?.ok || emitindo || bloqueadoGlobal || (l.exec !== 'aguardando' && l.exec !== 'erro')
                     return (
-                      <tr key={l.faturaId} className={`hover:bg-gray-50 ${l.exec === 'erro' ? 'bg-red-50' : ''}`}>
+                      <tr key={l.faturaId} className={`${l.existente ? 'bg-gray-50 text-gray-500' : 'hover:bg-gray-50'} ${l.exec === 'erro' ? 'bg-red-50' : ''}`}>
                         <td className="px-4 py-3">
                           <input
                             type="checkbox"
@@ -243,14 +267,22 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
                             onChange={(e) => atualizar(l.faturaId, { selecionada: e.target.checked })}
                           />
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-900 font-medium">{l.clienteNome}</td>
+                        <td className="px-4 py-3 text-sm text-gray-900 font-medium">
+                          {l.clienteNome}
+                          {l.numeroFatura != null && <span className="block text-xs font-normal text-gray-500">Fatura nº {l.numeroFatura}</span>}
+                        </td>
                         <td className="px-4 py-3 text-sm text-gray-900 whitespace-nowrap">{formatCurrency(l.valor)}</td>
                         <td className="px-4 py-3 text-sm">
                           {l.exec === 'executando' && <span className="text-blue-600">⏳ Emitindo...</span>}
                           {l.exec === 'ok' && <span className="text-green-600 font-medium">✓ {l.resultado}</span>}
                           {l.exec === 'erro' && <span className="text-red-600">✗ {l.resultado}</span>}
                           {l.exec === 'processando' && <span className="text-blue-600">⚠ {l.resultado}</span>}
-                          {l.exec === 'aguardando' && (
+                          {l.existente && l.exec === 'aguardando' && (
+                            l.existente.situacao === 'emitida'
+                              ? <span className="text-green-700">✓ Já emitida — NFS-e nº {l.existente.numero ?? '?'}</span>
+                              : <span className="text-blue-600">⏳ Nota em processamento — verifique em Notas Fiscais</span>
+                          )}
+                          {!l.existente && l.exec === 'aguardando' && (
                             <>
                               {bloqueios.map((b, i) => <div key={i} className="text-red-600">✗ {b}</div>)}
                               {avisos.map((a, i) => <div key={i} className="text-amber-600">⚠ {a}</div>)}
@@ -268,6 +300,7 @@ export default function EmissaoLoteModal({ ambiente, mesInicial, onClose, onConc
               </table>
             </div>
           </div>
+          </>
         )}
 
         {jaIniciou && terminou && (

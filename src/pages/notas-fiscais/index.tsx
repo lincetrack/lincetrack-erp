@@ -49,6 +49,8 @@ export default function NotasFiscaisPage() {
   const [busca, setBusca] = useState('')
   const [notas, setNotas] = useState<NfseLista[]>([])
   const [ambiente, setAmbiente] = useState<AmbienteNfse | null>(null)
+  /** Filtro da lista (independe do ambiente de emissão da configuração). Padrão: produção real. */
+  const [ambienteFiltro, setAmbienteFiltro] = useState<AmbienteNfse>('producao')
   const [pronto, setPronto] = useState(true)
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
@@ -81,7 +83,7 @@ export default function NotasFiscaisPage() {
           mes,
           situacao: situacao as SituacaoNfse | 'todas',
           clienteBusca: busca,
-          ambiente: cfg.config.ambiente,
+          ambiente: ambienteFiltro,
         })
       )
     } catch (e) {
@@ -89,7 +91,7 @@ export default function NotasFiscaisPage() {
     } finally {
       setLoading(false)
     }
-  }, [mes, situacao, busca])
+  }, [mes, situacao, busca, ambienteFiltro])
 
   useEffect(() => {
     // pequeno debounce para a busca por cliente
@@ -205,12 +207,19 @@ export default function NotasFiscaisPage() {
 
         {ambiente === 'producao_restrita' && (
           <div className="px-4 py-3 rounded-lg border border-yellow-300 bg-yellow-50 text-sm font-semibold text-yellow-800">
-            PRODUÇÃO RESTRITA — notas emitidas aqui não têm valor fiscal
+            Emissão configurada para HOMOLOGAÇÃO (produção restrita) — notas emitidas agora não têm valor fiscal
           </div>
         )}
         {ambiente === 'producao' && (
           <div className="px-4 py-3 rounded-lg border border-red-300 bg-green-50 border-l-4 border-l-red-500 text-sm font-semibold text-green-800">
-            PRODUÇÃO — notas com valor fiscal
+            Emissão configurada para PRODUÇÃO — notas com valor fiscal
+          </div>
+        )}
+        {ambiente && ambiente !== ambienteFiltro && (
+          <div className="px-4 py-2 rounded-lg border border-blue-200 bg-blue-50 text-sm text-blue-800">
+            A lista abaixo mostra notas de <strong>{ambienteFiltro === 'producao' ? 'produção' : 'homologação'}</strong>, mas novas emissões vão para{' '}
+            <strong>{ambiente === 'producao' ? 'produção' : 'homologação'}</strong>.{' '}
+            <button onClick={() => setAmbienteFiltro(ambiente)} className="underline font-medium">Ver notas de {ambiente === 'producao' ? 'produção' : 'homologação'}</button>
           </div>
         )}
         {!loading && !pronto && (
@@ -222,7 +231,20 @@ export default function NotasFiscaisPage() {
 
         {/* Filtros */}
         <div className="bg-white rounded-lg shadow-md p-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Ambiente</label>
+              <select
+                value={ambienteFiltro}
+                onChange={(e) => setAmbienteFiltro(e.target.value as AmbienteNfse)}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                  ambienteFiltro === 'producao' ? 'border-gray-300 bg-white' : 'border-yellow-400 bg-yellow-50'
+                }`}
+              >
+                <option value="producao">Produção (valor fiscal)</option>
+                <option value="producao_restrita">Homologação (produção restrita)</option>
+              </select>
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Mês</label>
               <input
