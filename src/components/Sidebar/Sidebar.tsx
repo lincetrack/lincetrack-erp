@@ -11,6 +11,7 @@ const menuItems = [
   { name: 'Aniversariantes', path: '/aniversariantes', icon: '🎂' },
   { name: 'Propostas', path: '/propostas', icon: '📋' },
   { name: 'Relatórios', path: '/relatorios', icon: '📈' },
+  { name: 'Logs WhatsApp', path: '/whatsapp-logs', icon: '📋' },
   { name: 'Configurações', path: '/configuracoes', icon: '⚙️' },
 ]
 

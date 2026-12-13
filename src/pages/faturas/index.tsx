@@ -38,6 +38,7 @@ export default function FaturasPage() {
   const [loading, setLoading] = useState(true)
   const [sendingApiId, setSendingApiId] = useState<string | null>(null)
   const [batchSending, setBatchSending] = useState(false)
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number; sent: number; failed: number } | null>(null)
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('')
@@ -100,16 +101,60 @@ export default function FaturasPage() {
   }
 
   const handleBatchSendToday = async () => {
+    if (!confirm('Disparar cobranças para todas as faturas com vencimento hoje? O envio será feito com intervalos de 22-30s entre cada cliente.')) return
+
     setBatchSending(true)
+    setBatchProgress(null)
+
     try {
-      const response = await fetch('/api/whatsapp/batch-today', { method: 'POST' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Erro ao disparar cobranças')
+      // Busca faturas pendentes do dia
+      const listRes = await fetch('/api/whatsapp/batch-today', { method: 'POST' })
+      const listData = await listRes.json()
+      if (!listRes.ok) throw new Error(listData.error || 'Erro ao buscar faturas')
+
+      const pendentes = listData.faturas as { id: string; cliente_nome: string }[]
+
+      if (pendentes.length === 0) {
+        showNotification('Nenhuma fatura pendente para enviar hoje')
+        setBatchSending(false)
+        return
+      }
+
+      const progress = { current: 0, total: pendentes.length, sent: 0, failed: 0 }
+      setBatchProgress({ ...progress })
+
+      for (let i = 0; i < pendentes.length; i++) {
+        progress.current = i + 1
+        setBatchProgress({ ...progress })
+
+        try {
+          const sendRes = await fetch('/api/whatsapp/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ faturaId: pendentes[i].id, tipo: 'cobranca' }),
+          })
+
+          if (sendRes.ok) {
+            progress.sent++
+          } else {
+            progress.failed++
+          }
+        } catch {
+          progress.failed++
+        }
+
+        setBatchProgress({ ...progress })
+
+        // Intervalo aleatório de 22-30s entre cada cliente
+        if (i < pendentes.length - 1) {
+          const delay = Math.floor(Math.random() * 9000) + 22000
+          await new Promise(resolve => setTimeout(resolve, delay))
+        }
+      }
+
       await loadData()
-      const msg = data.sent === 0
-        ? data.message || 'Nenhuma fatura para enviar hoje'
-        : `${data.sent} mensagem(ns) enviada(s)${data.failed > 0 ? ` | ${data.failed} com erro` : ''}`
-      showNotification(msg, data.failed > 0 ? 'error' : 'success')
+      const msg = `${progress.sent} enviada(s)${progress.failed > 0 ? ` | ${progress.failed} com erro` : ''}`
+      showNotification(msg, progress.failed > 0 ? 'error' : 'success')
     } catch (error) {
       showNotification(
         `Erro: ${error instanceof Error ? error.message : 'Falha no disparo'}`,
@@ -117,6 +162,7 @@ export default function FaturasPage() {
       )
     } finally {
       setBatchSending(false)
+      setBatchProgress(null)
     }
   }
 
@@ -392,7 +438,9 @@ export default function FaturasPage() {
               className="bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors"
               title="Envia via WhatsApp para todas as faturas com vencimento hoje ainda não enviadas"
             >
-              {batchSending ? '⏳ Enviando...' : '📲 Disparar Cobranças'}
+              {batchSending && batchProgress
+                ? `⏳ ${batchProgress.current}/${batchProgress.total} (${batchProgress.sent} ok${batchProgress.failed > 0 ? `, ${batchProgress.failed} erro` : ''})`
+                : '📲 Disparar Cobranças'}
             </button>
           </div>
         </div>

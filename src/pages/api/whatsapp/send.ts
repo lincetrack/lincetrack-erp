@@ -48,6 +48,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const result = await zapiService.sendMessage(destination, message)
 
+  // Grava log no banco
+  await supabase.from('whatsapp_logs').insert({
+    fatura_id: faturaId,
+    cliente_nome: fatura.cliente_nome,
+    telefone: destination,
+    tipo: tipo || 'cobranca',
+    status: result.success ? 'sucesso' : 'erro',
+    erro: result.success ? null : (result.error || 'Erro desconhecido'),
+  })
+
   if (!result.success) {
     return res.status(500).json({ error: result.error || 'Falha ao enviar mensagem' })
   }
