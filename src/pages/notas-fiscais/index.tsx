@@ -12,6 +12,7 @@ import {
   listarNotas,
   obterUrlPdf,
   reconciliarNota,
+  referenciaNota,
   NfseApiError,
   NfseLista,
   ResultadoEmissao,
@@ -47,7 +48,8 @@ export default function NotasFiscaisPage() {
   const [mes, setMes] = useState(mesAtual())
   const [situacao, setSituacao] = useState<string>('todas')
   const [busca, setBusca] = useState('')
-  const [notas, setNotas] = useState<NfseLista[]>([])
+  const [referencia, setReferencia] = useState<'todas' | 'mes' | 'anteriores'>('todas')
+  const [todasNotas, setNotas] = useState<NfseLista[]>([])
   const [ambiente, setAmbiente] = useState<AmbienteNfse | null>(null)
   /** Filtro da lista (independe do ambiente de emissão da configuração). Padrão: produção real. */
   const [ambienteFiltro, setAmbienteFiltro] = useState<AmbienteNfse>('producao')
@@ -99,7 +101,14 @@ export default function NotasFiscaisPage() {
     return () => clearTimeout(t)
   }, [carregar])
 
+  const notas = todasNotas.filter(n => {
+    if (referencia === 'todas') return true
+    const anterior = referenciaNota(n).anterior
+    return referencia === 'anteriores' ? anterior : !anterior
+  })
   const emitidas = notas.filter(n => n.situacao === 'emitida')
+  const anterioresEmitidas = todasNotas.filter(n => n.situacao === 'emitida' && referenciaNota(n).anterior)
+  const valorAnteriores = anterioresEmitidas.reduce((s, n) => s + Number(n.valor_servico || 0), 0)
   const valorEmitido = emitidas.reduce((s, n) => s + Number(n.valor_servico || 0), 0)
   const issTotal = emitidas.reduce((s, n) => s + Number(n.valor_iss || 0), 0)
   const canceladas = notas.filter(n => n.situacao === 'cancelada').length
@@ -231,7 +240,7 @@ export default function NotasFiscaisPage() {
 
         {/* Filtros */}
         <div className="bg-white rounded-lg shadow-md p-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Ambiente</label>
               <select
@@ -269,6 +278,19 @@ export default function NotasFiscaisPage() {
               </select>
             </div>
             <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Referência</label>
+              <select
+                value={referencia}
+                onChange={(e) => setReferencia(e.target.value as typeof referencia)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
+                title="Compara o mês da fatura (vencimento) com o mês em que a nota foi emitida"
+              >
+                <option value="todas">Todas</option>
+                <option value="mes">Faturas do próprio mês</option>
+                <option value="anteriores">Faturas de meses anteriores</option>
+              </select>
+            </div>
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Buscar por Cliente</label>
               <input
                 type="text"
@@ -282,7 +304,7 @@ export default function NotasFiscaisPage() {
         </div>
 
         {/* Resumo */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <div className="bg-white rounded-lg shadow-md p-4">
             <p className="text-sm text-gray-500">Emitidas</p>
             <p className="text-2xl font-bold text-green-600">{emitidas.length}</p>
@@ -299,6 +321,16 @@ export default function NotasFiscaisPage() {
             <p className="text-sm text-gray-500">Canceladas / Rejeitadas</p>
             <p className="text-2xl font-bold text-red-600">{canceladas} / {rejeitadas}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setReferencia(referencia === 'anteriores' ? 'todas' : 'anteriores')}
+            className={`text-left rounded-lg shadow-md p-4 transition-colors ${referencia === 'anteriores' ? 'bg-orange-50 ring-2 ring-orange-300' : 'bg-white hover:bg-orange-50'}`}
+            title="Notas emitidas neste mês para faturas de meses anteriores (pagamentos em atraso). Clique para filtrar."
+          >
+            <p className="text-sm text-gray-500">De meses anteriores</p>
+            <p className="text-2xl font-bold text-orange-600">{anterioresEmitidas.length}</p>
+            <p className="text-xs text-gray-500">{formatCurrency(valorAnteriores)}</p>
+          </button>
         </div>
 
         {erro && (
@@ -317,7 +349,7 @@ export default function NotasFiscaisPage() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nº NFS-e</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">DPS</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tomador</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Competência</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Referente a</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Emissão</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Valor</th>
                   <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Situação</th>
@@ -350,7 +382,31 @@ export default function NotasFiscaisPage() {
                             <div className="font-medium">{n.tomador_nome}</div>
                             <div className="text-xs text-gray-500">{formatarDocumento(n.tomador_documento)}</div>
                           </td>
-                          <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{competenciaMMAAAA(n.competencia)}</td>
+                          <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
+                            {(() => {
+                              const ref = referenciaNota(n)
+                              return (
+                                <>
+                                  <div>
+                                    {n.fatura ? <>Fatura nº {n.fatura.numero_fatura}</> : <>Competência</>}
+                                    {' · '}
+                                    <span className="font-medium">{ref.mesFatura ? competenciaMMAAAA(ref.mesFatura) : competenciaMMAAAA(n.competencia)}</span>
+                                  </div>
+                                  {ref.anterior && (
+                                    <span
+                                      className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700"
+                                      title={`Fatura de ${competenciaMMAAAA(ref.mesFatura!)} faturada em ${competenciaMMAAAA(ref.mesEmissao)}${n.fatura?.data_pagamento ? ` (paga em ${formatDate(n.fatura.data_pagamento)})` : ''}`}
+                                    >
+                                      ↺ Pago em atraso · {ref.mesesAtraso} {ref.mesesAtraso === 1 ? 'mês' : 'meses'}
+                                    </span>
+                                  )}
+                                  {n.fatura?.data_pagamento && (
+                                    <div className="text-xs text-gray-500">Pago em {formatDate(n.fatura.data_pagamento)}</div>
+                                  )}
+                                </>
+                              )
+                            })()}
+                          </td>
                           <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
                             {n.data_emissao ? formatDate(n.data_emissao.slice(0, 10)) : '-'}
                           </td>

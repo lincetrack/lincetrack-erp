@@ -145,9 +145,35 @@ export async function excluirServico(id: string): Promise<void> {
 
 /** Colunas de lista: nunca traz xml_* (pesados). */
 const COLUNAS_LISTA =
-  'id, fatura_id, cliente_id, servico_id, ambiente, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, competencia, data_emissao, valor_servico, aliquota_iss, valor_iss, tomador_documento, tomador_nome, descricao, erros, pdf_path, motivo_cancelamento, emitido_por, cancelado_por, cancelado_em, created_at, updated_at'
+  'id, fatura_id, cliente_id, servico_id, ambiente, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, competencia, data_emissao, valor_servico, aliquota_iss, valor_iss, tomador_documento, tomador_nome, descricao, erros, pdf_path, motivo_cancelamento, emitido_por, cancelado_por, cancelado_em, created_at, updated_at, fatura:faturas(numero_fatura, data_vencimento, data_pagamento)'
 
-export type NfseLista = Omit<Nfse, 'xml_dps' | 'xml_nfse' | 'xml_evento_cancelamento'>
+/** Dados da fatura vinculada (para identificar pagamentos de meses anteriores). */
+export interface FaturaRef {
+  numero_fatura: number
+  data_vencimento: string
+  data_pagamento: string | null
+}
+
+export type NfseLista = Omit<Nfse, 'xml_dps' | 'xml_nfse' | 'xml_evento_cancelamento'> & { fatura?: FaturaRef | null }
+
+/** Mês (AAAA-MM) no fuso de São Paulo. */
+export function mesSaoPaulo(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)
+}
+
+/**
+ * Referência da nota: a fatura é de um mês anterior ao da emissão?
+ * (ex.: fatura de 10/2026 paga e faturada em 12/2026)
+ */
+export function referenciaNota(n: NfseLista): { mesFatura: string | null; mesEmissao: string; anterior: boolean; mesesAtraso: number } {
+  const mesEmissao = mesSaoPaulo(n.data_emissao || n.created_at)
+  const mesFatura = n.fatura?.data_vencimento?.slice(0, 7) ?? null
+  if (!mesFatura) return { mesFatura, mesEmissao, anterior: false, mesesAtraso: 0 }
+  const [af, mf] = mesFatura.split('-').map(Number)
+  const [ae, me] = mesEmissao.split('-').map(Number)
+  const mesesAtraso = (ae - af) * 12 + (me - mf)
+  return { mesFatura, mesEmissao, anterior: mesesAtraso > 0, mesesAtraso }
+}
 
 export interface ErroEmissao {
   codigo?: string
