@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/apiAuth'
 import { dbFiscal } from '@/lib/nfse/db'
 import { baixarPdf } from '@/lib/nfse/pdf'
 import { zapiService } from '@/services/zapiService'
+import { legendaNfse, nomeArquivoNfse } from '@/lib/nfse/mensagem'
 
 export const config = { maxDuration: 60 }
 
@@ -36,12 +37,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ error: e?.message || 'Erro ao gerar o PDF.' })
   }
 
-  const [ano, mes] = String(nota.competencia).split('-')
-  const primeiroNome = String(cliente?.nome || nota.tomador_nome).split(' ')[0]
   const result = await zapiService.sendDocument(destino, {
     base64: pdf.toString('base64'),
-    nome: `NFS-e ${nota.numero_nfse || ''} - ${mes}-${ano}`.trim(),
-    legenda: `Olá, ${primeiroNome}! Segue a Nota Fiscal de Serviço nº ${nota.numero_nfse || ''} referente a ${mes}/${ano}. Lince Track agradece!`,
+    nome: nomeArquivoNfse(nota.numero_nfse, nota.competencia),
+    legenda: legendaNfse(cliente?.nome || nota.tomador_nome, nota.numero_nfse, nota.competencia),
   })
 
   await db.from('whatsapp_logs').insert({

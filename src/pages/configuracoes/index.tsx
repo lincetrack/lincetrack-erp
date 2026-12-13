@@ -3,6 +3,7 @@ import Link from 'next/link'
 import MainLayout from '@/components/Layout/MainLayout'
 import { apiFetch } from '@/lib/apiFetch'
 import AutomacaoCobrancaCard from '@/components/Configuracoes/AutomacaoCobrancaCard'
+import SimuladorWhatsappCard from '@/components/Configuracoes/SimuladorWhatsappCard'
 
 interface WhatsAppStatus {
   connected: boolean
@@ -252,6 +253,9 @@ export default function ConfiguracoesPage() {
 
         {/* Card Cobranca Automatica */}
         <AutomacaoCobrancaCard />
+
+        {/* Simulador de envios do WhatsApp */}
+        <SimuladorWhatsappCard />
 
         {/* Card Fiscal / NFS-e */}
         <div className="bg-white rounded-lg shadow-md overflow-hidden">

@@ -63,6 +63,26 @@ export interface FaturaEnvio {
 }
 
 /**
+ * Texto da cobrança/recobrança e a 2ª mensagem (Pix Copia e Cola ou, sem valor, a chave CNPJ).
+ * Usado pelo envio real e pelo simulador (Configurações), para os dois serem idênticos.
+ */
+export function montarMensagensCobranca(
+  fatura: Pick<FaturaEnvio, 'cliente_nome' | 'valor' | 'data_vencimento' | 'numero_fatura'>,
+  tipo: TipoCobranca
+): { mensagem: string; pix: string } {
+  const [year, month] = fatura.data_vencimento.split('-')
+  const period = `${month}/${year}`
+  // Pix Copia e Cola com o valor da fatura (sem valor > 0, mantém só a chave CNPJ)
+  const pixCodigo = Number(fatura.valor) > 0 ? pixDaFatura(fatura) : null
+  const pix: PixMensagem | undefined = pixCodigo ? { copiaECola: pixCodigo, modo: 'proxima' } : undefined
+  const mensagem =
+    tipo === 'recobranca'
+      ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor, pix)
+      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor, pix)
+  return { mensagem, pix: pixCodigo || CNPJ_PIX }
+}
+
+/**
  * Envia a mensagem de cobrança/recobrança + CNPJ e grava em whatsapp_logs.
  * Não altera flags da fatura — quem chama decide o que marcar.
  */
@@ -81,16 +101,7 @@ export async function enviarMensagemFatura(
     return { success: false, error: 'Telefone do cliente não encontrado' }
   }
 
-  const [year, month] = fatura.data_vencimento.split('-')
-  const period = `${month}/${year}`
-  // Pix Copia e Cola com o valor da fatura (sem valor > 0, mantém só a chave CNPJ)
-  const pixCodigo = Number(fatura.valor) > 0 ? pixDaFatura(fatura) : null
-  const pix: PixMensagem | undefined = pixCodigo ? { copiaECola: pixCodigo, modo: 'proxima' } : undefined
-
-  const message =
-    tipo === 'recobranca'
-      ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor, pix)
-      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor, pix)
+  const { mensagem: message, pix: segundaMensagem } = montarMensagensCobranca(fatura, tipo)
 
   const testNumber = process.env.WHATSAPP_TEST_NUMBER?.trim()
   const destination = testNumber || cliente.telefone
@@ -114,7 +125,7 @@ export async function enviarMensagemFatura(
 
   // Segunda mensagem só com o Pix Copia e Cola (ou o CNPJ), para copiar com um toque
   await new Promise(resolve => setTimeout(resolve, 2000))
-  await zapiService.sendMessage(destination, pixCodigo || CNPJ_PIX)
+  await zapiService.sendMessage(destination, segundaMensagem)
 
   return { success: true }
 }
