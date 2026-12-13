@@ -1,13 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireUser } from '@/lib/apiAuth'
-import { createClient } from '@supabase/supabase-js'
-import { zapiService } from '@/services/zapiService'
-import { generateBillingMessage, generateOverdueMessage } from '@/utils/formatters'
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
+import { supabaseAdmin, enviarMensagemFatura } from '@/lib/cobranca'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const user = await requireUser(req, res)
@@ -19,7 +12,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (!faturaId) return res.status(400).json({ error: 'faturaId obrigatório' })
 
-  const { data: fatura, error: faturaError } = await supabase
+  const { data: fatura, error: faturaError } = await supabaseAdmin
     .from('faturas')
     .select('*')
     .eq('id', faturaId)
@@ -31,46 +24,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ error: 'Fatura já está paga. Envio cancelado.' })
   }
 
-  const { data: cliente } = await supabase
-    .from('clientes')
-    .select('telefone')
-    .eq('id', fatura.cliente_id)
-    .single()
-
-  if (!cliente?.telefone) return res.status(404).json({ error: 'Telefone do cliente não encontrado' })
-
-  const [year, month] = fatura.data_vencimento.split('-')
-  const period = `${month}/${year}`
-
-  const message =
-    tipo === 'recobranca'
-      ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor)
-      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor)
-
-  const testNumber = process.env.WHATSAPP_TEST_NUMBER?.trim()
-  const destination = testNumber || cliente.telefone
-
-  const result = await zapiService.sendMessage(destination, message)
-
-  // Grava log no banco
-  await supabase.from('whatsapp_logs').insert({
-    fatura_id: faturaId,
-    cliente_nome: fatura.cliente_nome,
-    telefone: destination,
-    tipo: tipo || 'cobranca',
-    status: result.success ? 'sucesso' : 'erro',
-    erro: result.success ? null : (result.error || 'Erro desconhecido'),
-  })
+  const result = await enviarMensagemFatura(fatura, tipo === 'recobranca' ? 'recobranca' : 'cobranca', 'manual')
 
   if (!result.success) {
-    return res.status(500).json({ error: result.error || 'Falha ao enviar mensagem' })
+    const status = result.error === 'Telefone do cliente não encontrado' ? 404 : 500
+    return res.status(status).json({ error: result.error })
   }
 
-  // Envia segunda mensagem com CNPJ para facilitar o Pix
-  await new Promise(resolve => setTimeout(resolve, 2000))
-  await zapiService.sendMessage(destination, '63.061.943/0001-44')
-
-  await supabase
+  await supabaseAdmin
     .from('faturas')
     .update({ enviado_whatsapp: true })
     .eq('id', faturaId)

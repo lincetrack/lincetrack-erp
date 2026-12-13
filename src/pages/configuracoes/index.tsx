@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import MainLayout from '@/components/Layout/MainLayout'
 import { apiFetch } from '@/lib/apiFetch'
+import AutomacaoCobrancaCard from '@/components/Configuracoes/AutomacaoCobrancaCard'
 
 interface WhatsAppStatus {
   connected: boolean
@@ -247,6 +248,9 @@ export default function ConfiguracoesPage() {
             )}
           </div>
         </div>
+
+        {/* Card Cobranca Automatica */}
+        <AutomacaoCobrancaCard />
 
         {/* Card Informacoes do Sistema */}
         <div className="bg-white rounded-lg shadow-md overflow-hidden">

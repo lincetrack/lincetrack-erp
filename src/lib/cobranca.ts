@@ -1,0 +1,96 @@
+import { createClient } from '@supabase/supabase-js'
+import { zapiService } from '@/services/zapiService'
+import { generateBillingMessage, generateOverdueMessage } from '@/utils/formatters'
+
+// Cliente com service role — uso exclusivo no servidor (rotas /api)
+export const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } }
+)
+
+export const TIMEZONE = 'America/Sao_Paulo'
+export const CNPJ_PIX = '63.061.943/0001-44'
+
+/** Data de hoje (YYYY-MM-DD) no horário de Brasília */
+export function hojeBrasil(now: Date = new Date()): string {
+  return now.toLocaleDateString('en-CA', { timeZone: TIMEZONE })
+}
+
+/** Hora atual (0-23) no horário de Brasília */
+export function horaBrasil(now: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: TIMEZONE, hour: 'numeric', hourCycle: 'h23' }).format(now)
+  )
+}
+
+/** Soma dias a uma data YYYY-MM-DD */
+export function somarDias(data: string, dias: number): string {
+  const d = new Date(`${data}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + dias)
+  return d.toISOString().slice(0, 10)
+}
+
+export type TipoCobranca = 'cobranca' | 'recobranca'
+
+export interface FaturaEnvio {
+  id: string
+  cliente_id: string
+  cliente_nome: string
+  valor: number
+  data_vencimento: string
+  status: string
+}
+
+/**
+ * Envia a mensagem de cobrança/recobrança + CNPJ e grava em whatsapp_logs.
+ * Não altera flags da fatura — quem chama decide o que marcar.
+ */
+export async function enviarMensagemFatura(
+  fatura: FaturaEnvio,
+  tipo: TipoCobranca,
+  origem: 'manual' | 'automatico'
+): Promise<{ success: boolean; error?: string }> {
+  const { data: cliente } = await supabaseAdmin
+    .from('clientes')
+    .select('telefone')
+    .eq('id', fatura.cliente_id)
+    .single()
+
+  if (!cliente?.telefone) {
+    return { success: false, error: 'Telefone do cliente não encontrado' }
+  }
+
+  const [year, month] = fatura.data_vencimento.split('-')
+  const period = `${month}/${year}`
+  const message =
+    tipo === 'recobranca'
+      ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor)
+      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor)
+
+  const testNumber = process.env.WHATSAPP_TEST_NUMBER?.trim()
+  const destination = testNumber || cliente.telefone
+
+  const result = await zapiService.sendMessage(destination, message)
+
+  const log: Record<string, unknown> = {
+    fatura_id: fatura.id,
+    cliente_nome: fatura.cliente_nome,
+    telefone: destination,
+    tipo,
+    status: result.success ? 'sucesso' : 'erro',
+    erro: result.success ? null : (result.error || 'Erro desconhecido'),
+  }
+  if (origem === 'automatico') log.origem = 'automatico'
+  await supabaseAdmin.from('whatsapp_logs').insert(log)
+
+  if (!result.success) {
+    return { success: false, error: result.error || 'Falha ao enviar mensagem' }
+  }
+
+  // Segunda mensagem só com o CNPJ, para facilitar copiar a chave Pix
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  await zapiService.sendMessage(destination, CNPJ_PIX)
+
+  return { success: true }
+}
