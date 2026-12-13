@@ -132,6 +132,22 @@ export function descricaoServico(modelo: string, vars: VariaveisDescricao): stri
   )
 }
 
+/** Complemento acrescentado quando a descrição do serviço não usa nenhuma variável. */
+export const COMPLEMENTO_DESCRICAO = ' - competência {competencia} - Fatura nº {numero_fatura}'
+
+/**
+ * Modelo da descrição da nota: a "Descrição padrão" do SERVIÇO cadastrado tem prioridade;
+ * sem ela, vale o modelo geral da configuração fiscal. Se o texto do serviço não usar
+ * nenhuma variável, acrescenta competência e nº da fatura (para identificar a nota).
+ */
+export function modeloDescricaoNota(descricaoServicoCadastrado: string | null | undefined, modeloGeral: string): string {
+  const doServico = (descricaoServicoCadastrado || '').trim()
+  if (!doServico) return modeloGeral
+  return /\{(competencia|qtd_veiculos|numero_fatura|cliente)\}/.test(doServico)
+    ? doServico
+    : doServico.replace(/[\s.;,-]+$/, '') + COMPLEMENTO_DESCRICAO
+}
+
 // ---------------------------------------------------------------------------
 
 function tag(nome: string, valor: string | null | undefined): string {

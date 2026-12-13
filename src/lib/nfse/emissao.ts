@@ -1,7 +1,7 @@
 import type { Cliente, Fatura, Nfse, NfseErro } from '@/types'
 import { dbFiscal } from './db'
 import { carregarCertificado, carregarConfigFiscal, pendenciasBloqueantes } from './config'
-import { dataHoraBrasilia, descricaoServico, montarDps, montarIdDps } from './dps'
+import { dataHoraBrasilia, descricaoServico, modeloDescricaoNota, montarDps, montarIdDps } from './dps'
 import { assinarXml } from './assinatura'
 import { CodigoMotivoCancelamento, MOTIVOS_CANCELAMENTO, montarPedidoCancelamento } from './evento'
 import {
@@ -156,7 +156,7 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
 
   const hoje = hojeBrasilia()
   const competencia = dataCompetencia(fatura, config.competencia_base, hoje)
-  const descricao = descricaoServico(config.modelo_descricao, {
+  const descricao = descricaoServico(modeloDescricaoNota(servico.descricao_padrao, config.modelo_descricao), {
     competencia: mesAno(competencia),
     qtd_veiculos: fatura.quantidade_veiculos ?? '',
     numero_fatura: fatura.numero_fatura ?? '',

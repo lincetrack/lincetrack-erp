@@ -191,3 +191,16 @@ if (process.env.NFSE_GERAR_AMOSTRAS) {
   })
   fs.writeFileSync(`${dir}/cancelamento.xml`, assinarXml(ev.xml, 'infPedReg', cert))
 }
+
+describe('modeloDescricaoNota', () => {
+  it('usa a descrição do serviço com prioridade e acrescenta competência/fatura quando não tem variáveis', async () => {
+    const { modeloDescricaoNota, descricaoServico } = await import('./dps')
+    const geral = 'Geral {competencia}'
+    expect(modeloDescricaoNota(null, geral)).toBe(geral)
+    expect(modeloDescricaoNota('   ', geral)).toBe(geral)
+    const m = modeloDescricaoNota('LICENCIAMENTO DO USO SOFTWARE LINCETRACK PARA RASTREAMENTO VEICULAR.', geral)
+    expect(descricaoServico(m, { competencia: '12/2026', qtd_veiculos: 1, numero_fatura: 411, cliente: 'X' }))
+      .toBe('LICENCIAMENTO DO USO SOFTWARE LINCETRACK PARA RASTREAMENTO VEICULAR - competência 12/2026 - Fatura nº 411')
+    expect(modeloDescricaoNota('Serviço {competencia}', geral)).toBe('Serviço {competencia}')
+  })
+})

@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/apiAuth'
 import { montarMensagensCobranca } from '@/lib/cobranca'
 import { gerarDanfse } from '@/lib/nfse/danfse'
 import { nfseExemploXml } from '@/lib/nfse/exemplo'
+import { carregarConfigFiscal } from '@/lib/nfse/config'
 import { legendaNfse, nomeArquivoNfse } from '@/lib/nfse/mensagem'
 import { zapiService } from '@/services/zapiService'
 
@@ -41,7 +42,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!r2.success) return res.status(502).json({ error: 'A 1ª mensagem foi, mas o Pix falhou: ' + (r2.error || ''), enviadas })
       enviadas.push('Pix Copia e Cola de R$ 0,01')
     } else {
-      const ex = nfseExemploXml()
+      // usa o serviço padrão cadastrado (código, NBS, alíquota e descrição), como na emissão real
+      const { config: cfg, servico } = await carregarConfigFiscal().catch(() => ({ config: null, servico: null }) as any)
+      const ex = nfseExemploXml(new Date(), servico, cfg?.modelo_descricao || undefined)
       const pdf = await gerarDanfse(ex.xml)
       const r = await zapiService.sendDocument(fone, {
         base64: pdf.toString('base64'),
