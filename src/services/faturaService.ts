@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { Fatura } from '@/types'
+import { hojeSaoPaulo } from '@/utils/formatters'
 
 export const faturaService = {
   // Buscar todas as faturas
@@ -194,9 +195,10 @@ export const faturaService = {
     return data
   },
 
-  // Marca como "atrasado" todas as faturas pendentes com vencimento anterior a hoje
+  // Sincroniza o status das faturas em aberto com o vencimento (dia de hoje em São Paulo):
+  // pendente vencida -> atrasado; atrasada com vencimento hoje ou futuro (data alterada) -> pendente
   async updateOverdue(): Promise<number> {
-    const today = new Date().toISOString().split('T')[0]
+    const today = hojeSaoPaulo()
     const { data, error } = await supabase
       .from('faturas')
       .update({ status: 'atrasado' })
@@ -209,7 +211,19 @@ export const faturaService = {
       throw error
     }
 
-    return data?.length || 0
+    const { data: reabertas, error: erroReabrir } = await supabase
+      .from('faturas')
+      .update({ status: 'pendente' })
+      .eq('status', 'atrasado')
+      .gte('data_vencimento', today)
+      .select('id')
+
+    if (erroReabrir) {
+      console.error('Erro ao reabrir faturas com novo vencimento:', erroReabrir)
+      throw erroReabrir
+    }
+
+    return (data?.length || 0) + (reabertas?.length || 0)
   },
 
   // Marcar como enviado no WhatsApp

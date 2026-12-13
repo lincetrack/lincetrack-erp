@@ -28,3 +28,13 @@ describe('documento', () => {
     expect(somenteDigitos(' 11.222-3 ')).toBe('112223')
   })
 })
+
+describe('statusPorVencimento', () => {
+  it('em aberto segue o vencimento; pago não muda', async () => {
+    const { statusPorVencimento } = await import('./formatters')
+    expect(statusPorVencimento('2026-12-15', 'atrasado', '2026-12-13')).toBe('pendente')
+    expect(statusPorVencimento('2026-12-13', 'atrasado', '2026-12-13')).toBe('pendente')
+    expect(statusPorVencimento('2026-12-10', 'pendente', '2026-12-13')).toBe('atrasado')
+    expect(statusPorVencimento('2026-12-10', 'pago', '2026-12-13')).toBe('pago')
+  })
+})
