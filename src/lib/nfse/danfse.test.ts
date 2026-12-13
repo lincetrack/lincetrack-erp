@@ -27,6 +27,6 @@ describe('NFS-e de exemplo (simulador)', () => {
     expect(ex.competencia).toBe('2026-12-01')
     const pdf = await gerarDanfse(ex.xml)
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-    expect(legendaNfse(ex.tomador, ex.numero, ex.competencia)).toMatch(/^Olá, Cliente!.*nº 999.*12\/2026/s)
+    expect(legendaNfse(ex.tomador, ex.numero, ex.competencia)).toMatch(/^Olá, Cliente![\s\S]*nº 999[\s\S]*rastreamento veicular[\s\S]*12\/2026/)
   })
 })
