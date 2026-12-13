@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import MainLayout from '@/components/Layout/MainLayout'
+import { apiFetch } from '@/lib/apiFetch'
 
 interface WhatsAppStatus {
   connected: boolean
@@ -42,7 +43,7 @@ export default function ConfiguracoesPage() {
     if (!silent) setLoading(true)
     setRefreshing(true)
     try {
-      const res = await fetch('/api/whatsapp/status')
+      const res = await apiFetch('/api/whatsapp/status')
       const data = await res.json()
       setWhatsapp(data)
       setCountdown(15)
@@ -80,7 +81,7 @@ export default function ConfiguracoesPage() {
     if (!confirm('Deseja desconectar o WhatsApp? Sera necessario escanear o QR Code novamente para reconectar.')) return
     setDisconnecting(true)
     try {
-      await fetch('/api/whatsapp/status', { method: 'DELETE' })
+      await apiFetch('/api/whatsapp/status', { method: 'DELETE' })
       await fetchStatus()
     } finally {
       setDisconnecting(false)

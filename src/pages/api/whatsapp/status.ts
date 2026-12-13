@@ -1,7 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireUser } from '@/lib/apiAuth'
 import { zapiService } from '@/services/zapiService'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const user = await requireUser(req, res)
+  if (!user) return
+
   res.setHeader('Cache-Control', 'no-store')
 
   if (req.method === 'GET') {
