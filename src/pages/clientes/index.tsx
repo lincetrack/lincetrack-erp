@@ -36,6 +36,19 @@ export default function ClientesPage() {
   })
 
   const [ibgeRodando, setIbgeRodando] = useState(false)
+  // trava contra duplo clique: salvar demora (veículos são gravados um a um) e cada clique
+  // extra recriava os veículos novos (ids temporários) — foi o que duplicou a frota da PASM
+  const [salvando, setSalvando] = useState(false)
+
+  /** Placas repetidas na própria lista do formulário (ignora traço/espaço). */
+  const placasRepetidas = (veiculos?: Veiculo[]): string[] => {
+    const vistos = new Map<string, number>()
+    for (const v of veiculos || []) {
+      const p = (v.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+      if (p) vistos.set(p, (vistos.get(p) || 0) + 1)
+    }
+    return Array.from(vistos.entries()).filter(([, n]) => n > 1).map(([p]) => p)
+  }
   const [relatorioIbge, setRelatorioIbge] = useState<null | {
     verificados: number
     atualizados: { id: string; nome: string; ibge: string; origem: string; observacao?: string }[]
@@ -124,6 +137,13 @@ export default function ClientesPage() {
       return
     }
     if (!confirmarDocumentoRepetido(newCliente.cnpj)) return
+    const repetidasNovo = placasRepetidas(newCliente.veiculos)
+    if (repetidasNovo.length) {
+      showNotification(`Placa repetida na lista: ${repetidasNovo.join(', ')}`)
+      return
+    }
+    if (salvando) return
+    setSalvando(true)
 
     try {
       const { veiculos, ...clienteData } = newCliente
@@ -163,6 +183,8 @@ export default function ClientesPage() {
     } catch (error) {
       console.error('Erro ao adicionar cliente:', error)
       showNotification(mensagemErroSalvar(error, 'Erro ao adicionar cliente'))
+    } finally {
+      setSalvando(false)
     }
   }
 
@@ -187,6 +209,13 @@ export default function ClientesPage() {
   const handleUpdateCliente = async () => {
     if (!editingCliente) return
     if (!confirmarDocumentoRepetido(editingCliente.cnpj, editingCliente.id)) return
+    const repetidasEdicao = placasRepetidas(editingCliente.veiculos)
+    if (repetidasEdicao.length) {
+      showNotification(`Placa repetida na lista: ${repetidasEdicao.join(', ')}`)
+      return
+    }
+    if (salvando) return
+    setSalvando(true)
 
     try {
       const { veiculos, ...clienteData } = editingCliente
@@ -228,6 +257,8 @@ export default function ClientesPage() {
     } catch (error) {
       console.error('Erro ao atualizar cliente:', error)
       showNotification(mensagemErroSalvar(error, 'Erro ao atualizar cliente'))
+    } finally {
+      setSalvando(false)
     }
   }
 
@@ -748,12 +779,12 @@ export default function ClientesPage() {
                             value={veiculo.placa}
                             onChange={(e) => {
                               const novosVeiculos = [...editingCliente.veiculos]
-                              novosVeiculos[index] = { ...veiculo, placa: e.target.value.toUpperCase() }
+                              novosVeiculos[index] = { ...veiculo, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7) }
                               setEditingCliente({ ...editingCliente, veiculos: novosVeiculos })
                             }}
                             className="w-full px-2 py-1 border border-gray-300 rounded text-sm uppercase"
-                            placeholder="ABC1234"
-                            maxLength={7}
+                            placeholder="ABC1D23"
+                            maxLength={9}
                           />
                         </div>
                         <div>
@@ -849,9 +880,10 @@ export default function ClientesPage() {
                 </button>
                 <button
                   onClick={handleUpdateCliente}
-                  className="flex-1 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                  disabled={salvando}
+                  className="flex-1 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-primary-300 transition-colors"
                 >
-                  Salvar Alterações
+                  {salvando ? 'Salvando...' : 'Salvar Alterações'}
                 </button>
               </div>
             </div>
@@ -1169,12 +1201,12 @@ export default function ClientesPage() {
                             value={veiculo.placa}
                             onChange={(e) => {
                               const novosVeiculos = [...(newCliente.veiculos || [])]
-                              novosVeiculos[index] = { ...veiculo, placa: e.target.value.toUpperCase() }
+                              novosVeiculos[index] = { ...veiculo, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7) }
                               setNewCliente({ ...newCliente, veiculos: novosVeiculos })
                             }}
                             className="w-full px-2 py-1 border border-gray-300 rounded text-sm uppercase"
-                            placeholder="ABC1234"
-                            maxLength={7}
+                            placeholder="ABC1D23"
+                            maxLength={9}
                           />
                         </div>
                         <div>
@@ -1267,9 +1299,10 @@ export default function ClientesPage() {
                 </button>
                 <button
                   onClick={handleAddCliente}
-                  className="flex-1 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                  disabled={salvando}
+                  className="flex-1 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-primary-300 transition-colors"
                 >
-                  Adicionar Cliente
+                  {salvando ? 'Salvando...' : 'Adicionar Cliente'}
                 </button>
               </div>
             </div>
