@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import MainLayout from '@/components/Layout/MainLayout'
 import { apiFetch } from '@/lib/apiFetch'
+import { pixDaFatura } from '@/lib/pix'
 import InvoiceModal from '@/components/Faturas/InvoiceModal'
 import { Fatura, Cliente } from '@/types'
 import { formatCurrency, formatDate, generateWhatsappLink } from '@/utils/formatters'
@@ -232,7 +233,8 @@ export default function FaturasPage() {
     try {
       const cliente = clientes.find(c => c.id === fatura.cliente_id)
       if (cliente) {
-        const link = generateWhatsappLink(cliente.telefone, cliente.nome, fatura.data_vencimento, fatura.valor)
+        const pix = Number(fatura.valor) > 0 ? pixDaFatura(fatura) : undefined
+        const link = generateWhatsappLink(cliente.telefone, cliente.nome, fatura.data_vencimento, fatura.valor, pix)
         window.open(link, '_blank')
 
         await faturaService.markWhatsappSent(fatura.id)

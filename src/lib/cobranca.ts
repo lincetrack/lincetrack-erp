@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { zapiService } from '@/services/zapiService'
-import { generateBillingMessage, generateOverdueMessage } from '@/utils/formatters'
+import { generateBillingMessage, generateOverdueMessage, PixMensagem } from '@/utils/formatters'
+import { pixDaFatura } from '@/lib/pix'
 
 // Cliente com service role — uso exclusivo no servidor (rotas /api)
 export const supabaseAdmin = createClient(
@@ -58,6 +59,7 @@ export interface FaturaEnvio {
   valor: number
   data_vencimento: string
   status: string
+  numero_fatura?: number | null
 }
 
 /**
@@ -81,10 +83,14 @@ export async function enviarMensagemFatura(
 
   const [year, month] = fatura.data_vencimento.split('-')
   const period = `${month}/${year}`
+  // Pix Copia e Cola com o valor da fatura (sem valor > 0, mantém só a chave CNPJ)
+  const pixCodigo = Number(fatura.valor) > 0 ? pixDaFatura(fatura) : null
+  const pix: PixMensagem | undefined = pixCodigo ? { copiaECola: pixCodigo, modo: 'proxima' } : undefined
+
   const message =
     tipo === 'recobranca'
-      ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor)
-      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor)
+      ? generateOverdueMessage(fatura.cliente_nome, period, fatura.valor, pix)
+      : generateBillingMessage(fatura.cliente_nome, period, fatura.valor, pix)
 
   const testNumber = process.env.WHATSAPP_TEST_NUMBER?.trim()
   const destination = testNumber || cliente.telefone
@@ -106,9 +112,9 @@ export async function enviarMensagemFatura(
     return { success: false, error: result.error || 'Falha ao enviar mensagem' }
   }
 
-  // Segunda mensagem só com o CNPJ, para facilitar copiar a chave Pix
+  // Segunda mensagem só com o Pix Copia e Cola (ou o CNPJ), para copiar com um toque
   await new Promise(resolve => setTimeout(resolve, 2000))
-  await zapiService.sendMessage(destination, CNPJ_PIX)
+  await zapiService.sendMessage(destination, pixCodigo || CNPJ_PIX)
 
   return { success: true }
 }
