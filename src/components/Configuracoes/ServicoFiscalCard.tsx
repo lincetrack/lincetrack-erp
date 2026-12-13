@@ -182,7 +182,10 @@ export default function ServicoFiscalCard({ servicoPadraoId, onAtualizar }: Prop
             </Campo>
           </div>
 
-          <Campo label="Descrição padrão">
+          <Campo
+            label="Descrição padrão (vai na nota)"
+            hint="Tem prioridade sobre o modelo geral. Aceita {competencia}, {qtd_veiculos}, {numero_fatura}, {cliente}; sem nenhuma delas, o sistema acrescenta ' - competência MM/AAAA - Fatura nº X'. Vazio = usa o modelo geral."
+          >
             <textarea className={inputCls} rows={3} value={form.descricao_padrao} onChange={e => set('descricao_padrao', e.target.value)} />
           </Campo>
 

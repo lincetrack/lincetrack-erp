@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react'
+import { modeloDescricaoNota } from '@/lib/nfse/dps'
 import FiscalCard, { BotaoSalvar, Campo, Feedback, inputCls, pctParaTexto, textoParaPct, useSalvar } from './FiscalCard'
 import { ConfigFiscalResposta, salvarConfig, salvarServico } from '@/services/nfseService'
 import { formatarDocumento } from '@/utils/documento'
@@ -227,7 +228,8 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
   const [modelo, setModelo] = useState(c.modelo_descricao)
   const { saving, erro, ok, executar, setErro } = useSalvar()
 
-  const preview = modelo
+  const descServico = dados.servico?.descricao_padrao?.trim() || ''
+  const preview = modeloDescricaoNota(descServico, modelo)
     .replace(/\{competencia\}/g, '11/2026')
     .replace(/\{qtd_veiculos\}/g, '2')
     .replace(/\{numero_fatura\}/g, '123')
@@ -290,11 +292,18 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
           </Campo>
         </div>
 
-        <Campo label="Modelo da descrição" hint="Variáveis: {competencia}, {qtd_veiculos}, {numero_fatura}, {cliente}">
+        <Campo
+          label="Modelo da descrição (geral)"
+          hint={descServico
+            ? 'Não está em uso: o serviço padrão tem "Descrição padrão" própria, que tem prioridade (veja a prévia).'
+            : 'Usado quando o serviço não tem "Descrição padrão". Variáveis: {competencia}, {qtd_veiculos}, {numero_fatura}, {cliente}'}
+        >
           <textarea className={inputCls} rows={4} value={modelo} onChange={e => setModelo(e.target.value)} />
         </Campo>
         <div className="p-3 bg-gray-50 border rounded-lg text-sm text-gray-700">
-          <span className="text-gray-500 text-xs uppercase tracking-wider block mb-1">Prévia</span>
+          <span className="text-gray-500 text-xs uppercase tracking-wider block mb-1">
+            Prévia da descrição na nota {descServico ? `(do serviço "${dados.servico?.nome}")` : '(modelo geral)'}
+          </span>
           <p className="whitespace-pre-wrap">{preview}</p>
         </div>
 
