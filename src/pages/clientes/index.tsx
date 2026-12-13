@@ -5,6 +5,7 @@ import { formatCurrency, formatPhone, formatCNPJ } from '@/utils/formatters'
 import { clienteService } from '@/services/clienteService'
 import { veiculoService } from '@/services/veiculoService'
 import { useViaCep } from '@/hooks/useViaCep'
+import { apiFetch } from '@/lib/apiFetch'
 import { CamposEnderecoNfse, AvisoDocumento } from '@/components/Clientes/CamposEnderecoNfse'
 
 export default function ClientesPage() {
@@ -33,6 +34,32 @@ export default function ClientesPage() {
     veiculos: [],
     ativo: true
   })
+
+  const [ibgeRodando, setIbgeRodando] = useState(false)
+  const [relatorioIbge, setRelatorioIbge] = useState<null | {
+    verificados: number
+    atualizados: { id: string; nome: string; ibge: string; origem: string; observacao?: string }[]
+    pendentes: { id: string; nome: string; observacao?: string }[]
+  }>(null)
+
+  const atualizarIbge = async () => {
+    setIbgeRodando(true)
+    try {
+      const r = await apiFetch('/api/clientes/atualizar-ibge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ todos: false }),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`)
+      setRelatorioIbge(data)
+      await loadClientes()
+    } catch (e) {
+      showNotification('Erro ao atualizar códigos IBGE: ' + (e instanceof Error ? e.message : ''))
+    } finally {
+      setIbgeRodando(false)
+    }
+  }
 
   const cepEdicao = useViaCep(editingCliente || {}, (patch) =>
     setEditingCliente((prev) => (prev ? { ...prev, ...patch } : prev))
@@ -153,6 +180,8 @@ export default function ClientesPage() {
   const handleEditCliente = (cliente: Cliente) => {
     setEditingCliente(cliente)
     setShowEditModal(true)
+    // cadastro antigo com CEP mas sem código IBGE: consulta na hora de abrir
+    if (cliente.cep && !cliente.codigo_ibge) cepEdicao.buscar(cliente.cep)
   }
 
   const handleUpdateCliente = async () => {
@@ -252,13 +281,57 @@ export default function ClientesPage() {
         {/* Header */}
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold text-gray-800">Gestão de Clientes</h1>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-          >
-            ➕ Novo Cliente
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={atualizarIbge}
+              disabled={ibgeRodando}
+              title="Preenche o código IBGE do município (NFS-e) pelo CEP ou pela cidade, para quem ainda não tem"
+              className="border border-gray-300 hover:bg-gray-50 disabled:opacity-50 text-gray-700 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+            >
+              {ibgeRodando ? '⏳ Atualizando...' : '🗺️ Atualizar códigos IBGE'}
+            </button>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+            >
+              ➕ Novo Cliente
+            </button>
+          </div>
         </div>
+
+        {relatorioIbge && (
+          <div className="bg-white rounded-lg shadow-md p-4 text-sm">
+            <div className="flex justify-between items-start gap-4">
+              <p className="text-gray-700">
+                <strong>Códigos IBGE:</strong> {relatorioIbge.verificados} cliente(s) sem código verificados ·{' '}
+                <span className="text-green-700">{relatorioIbge.atualizados.length} atualizado(s)</span>
+                {relatorioIbge.pendentes.length > 0 && (
+                  <> · <span className="text-red-600">{relatorioIbge.pendentes.length} para regularizar</span></>
+                )}
+              </p>
+              <button onClick={() => setRelatorioIbge(null)} className="text-gray-400 hover:text-gray-600">✕</button>
+            </div>
+            {relatorioIbge.pendentes.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {relatorioIbge.pendentes.map(p => {
+                  const c = clientes.find(x => x.id === p.id)
+                  return (
+                    <li key={p.id} className="text-red-700">
+                      ✗ <button className="underline font-medium" onClick={() => c && handleEditCliente(c)}>{p.nome}</button> — {p.observacao}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {relatorioIbge.atualizados.some(a => a.observacao) && (
+              <ul className="mt-2 space-y-1">
+                {relatorioIbge.atualizados.filter(a => a.observacao).map(a => (
+                  <li key={a.id} className="text-amber-700">⚠ {a.nome} — {a.observacao}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/* Cards de Resumo */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-6">
