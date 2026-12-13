@@ -3,6 +3,7 @@
 Uso:
   NFSE_GERAR_AMOSTRAS=<pasta> npx vitest run src/lib/nfse/dps.test.ts
   python scripts/validar-xsd.py <pasta> [v1.02]
+  python scripts/validar-xsd.py <pasta>/v1.01 v1.01   (leiaute de produção)
 """
 import sys
 from pathlib import Path

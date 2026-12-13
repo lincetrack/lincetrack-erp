@@ -1,7 +1,17 @@
 import type { Cliente, Fatura, Nfse, NfseErro } from '@/types'
 import { dbFiscal } from './db'
 import { carregarCertificado, carregarConfigFiscal, pendenciasBloqueantes } from './config'
-import { dataHoraBrasilia, descricaoServico, modeloDescricaoNota, montarDps, montarIdDps } from './dps'
+import {
+  VersaoLeiaute,
+  dataHoraBrasilia,
+  descricaoServico,
+  erroDeVersao,
+  modeloDescricaoNota,
+  montarDps,
+  montarIdDps,
+  outraVersao,
+  versaoLeiaute,
+} from './dps'
 import { assinarXml } from './assinatura'
 import { CodigoMotivoCancelamento, MOTIVOS_CANCELAMENTO, montarPedidoCancelamento } from './evento'
 import {
@@ -256,9 +266,12 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
       : null
 
   /** Monta e assina; semEndereco = tomador sem o bloco de endereço (opcional p/ CPF). */
-  const montarAssinada = (semEndereco: boolean) => {
+  const montagem: { semEndereco: boolean; versao: VersaoLeiaute } = { semEndereco: false, versao: versaoLeiaute(ambiente) }
+  const montarAssinada = () => {
+    const semEndereco = montagem.semEndereco
     const { xml } = montarDps({
       ambiente,
+      versao: montagem.versao,
       dhEmi: new Date(Date.now() - 60_000), // margem p/ diferença de relógio com a SEFIN
       serie: nota.serie,
       numero: Number(nota.numero_dps),
@@ -301,7 +314,7 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
 
   let xmlAssinado: string
   try {
-    xmlAssinado = montarAssinada(false)
+    xmlAssinado = montarAssinada()
   } catch (e: any) {
     // Falha local (dados/assinatura): nada foi enviado, libera a fatura
     await atualizarNota(nota.id, {
@@ -318,18 +331,27 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
   try {
     envio = await enviarDps(ambiente, cert, xmlAssinado)
 
-    // E0245: o município do endereço não bate com o cadastro do CPF na Receita.
-    // Para pessoa física o endereço é opcional: reenvia a mesma DPS (não foi registrada) sem ele.
+    // Correções automáticas (a DPS recusada não foi registrada, então o mesmo número é reenviado):
+    // - E1235 de versão: o ambiente usa o outro leiaute (produção 1.01 x restrita 1.02);
+    // - E0245 (CPF): cidade do endereço difere da do CPF na Receita; o endereço é opcional p/ PF.
     const cpf = String(cliente.cnpj || '').replace(/\D/g, '').length === 11
-    if (!envio.ok && cpf && envio.erros.some(e => String(e.codigo).trim() === 'E0245')) {
-      xmlAssinado = montarAssinada(true)
+    let trocouVersao = false
+    for (let i = 0; i < 3 && !envio.ok && envio.status >= 400 && envio.status < 500; i++) {
+      if (!trocouVersao && erroDeVersao(envio.erros)) {
+        console.warn(`[nfse] leiaute ${montagem.versao} recusado em ${ambiente}; reenviando em ${outraVersao(montagem.versao)}`)
+        montagem.versao = outraVersao(montagem.versao)
+        trocouVersao = true
+      } else if (cpf && !montagem.semEndereco && envio.erros.some(e => String(e.codigo).trim() === 'E0245')) {
+        montagem.semEndereco = true
+        avisos.push({
+          codigo: 'E0245',
+          descricao:
+            'Endereço do tomador omitido: a cidade do cadastro não confere com a registrada no CPF na Receita Federal.',
+        })
+      } else break
+      xmlAssinado = montarAssinada()
       await atualizarNota(nota.id, { xml_dps: xmlAssinado })
       envio = await enviarDps(ambiente, cert, xmlAssinado)
-      avisos.push({
-        codigo: 'E0245',
-        descricao:
-          'Endereço do tomador omitido: a cidade do cadastro não confere com a registrada no CPF na Receita Federal.',
-      })
     }
   } catch (e: any) {
     const mensagem =
@@ -462,6 +484,19 @@ export async function cancelarNfse(
   let r: Awaited<ReturnType<typeof registrarEvento>>
   try {
     r = await registrarEvento(nota.ambiente, cert, nota.chave_acesso, pedido)
+    if (!r.ok && erroDeVersao(r.erros)) {
+      // o ambiente usa o outro leiaute (produção 1.01 x restrita 1.02)
+      const { xml } = montarPedidoCancelamento({
+        ambiente: nota.ambiente,
+        versao: outraVersao(versaoLeiaute(nota.ambiente)),
+        dhEvento: new Date(Date.now() - 60_000),
+        cnpjAutor: config.prestador_cnpj!,
+        chaveAcesso: nota.chave_acesso,
+        codigoMotivo: codigoMotivo as CodigoMotivoCancelamento,
+        justificativa,
+      })
+      r = await registrarEvento(nota.ambiente, cert, nota.chave_acesso, assinarXml(xml, 'infPedReg', cert))
+    }
   } catch (e: any) {
     throw new ErroEmissao(
       `${e?.message} Não foi possível confirmar o cancelamento; confira no Emissor Nacional antes de tentar de novo.`,

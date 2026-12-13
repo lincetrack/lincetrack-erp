@@ -1,13 +1,26 @@
 import type { AmbienteNfse } from '@/types'
 
 /**
- * Montagem da DPS (Declaração de Prestação de Serviço) — leiaute 1.02 (NT004 + NT007 + NT009).
+ * Montagem da DPS (Declaração de Prestação de Serviço) — leiautes 1.01 e 1.02 (NT004 + NT007 + NT009).
  * Funções PURAS: recebem dados prontos e devolvem XML. Sem banco, sem rede.
- * Ordem dos elementos segue o XSD oficial em docs/nfse/xsd/v1.02 (a ordem importa).
+ * Ordem dos elementos segue os XSDs oficiais em docs/nfse/xsd/v1.01 e v1.02 (a ordem importa).
  */
 
-/** Leiaute NT 009 (v1.02): a SEFIN não aceita mais 1.00/1.01 (E1235 em TVerNFSe). */
-export const VERSAO_LEIAUTE = '1.02'
+/**
+ * Leiaute por ambiente (dez/2026): a Produção Restrita roda a SEFIN 1.8 e só aceita 1.02 (NT 009);
+ * a Produção roda a SEFIN 1.6 e só aceita 1.01. Diferenças da 1.02: finNFSe, indDest e cNBS antes
+ * de xDescServ. Se a SEFIN recusar a versão (E1235 em TVerNFSe), a emissão reenvia na outra.
+ */
+export type VersaoLeiaute = '1.01' | '1.02'
+export const LEIAUTE_POR_AMBIENTE: Record<AmbienteNfse, VersaoLeiaute> = {
+  producao: '1.01',
+  producao_restrita: '1.02',
+}
+export const versaoLeiaute = (ambiente: AmbienteNfse): VersaoLeiaute => LEIAUTE_POR_AMBIENTE[ambiente]
+export const outraVersao = (v: VersaoLeiaute): VersaoLeiaute => (v === '1.01' ? '1.02' : '1.01')
+/** Rejeição da SEFIN por versão de leiaute não suportada no ambiente. */
+export const erroDeVersao = (erros: { codigo?: string; descricao?: string; complemento?: string }[]) =>
+  erros.some(e => String(e.codigo).trim() === 'E1235' && /versao|TVerNFSe/i.test(`${e.complemento ?? ''} ${e.descricao ?? ''}`))
 export const VERSAO_APLICATIVO = 'LinceTrack-1.0'
 export const NAMESPACE_NFSE = 'http://www.sped.fazenda.gov.br/nfse'
 
@@ -22,6 +35,8 @@ export interface EnderecoNacional {
 
 export interface DadosDps {
   ambiente: AmbienteNfse
+  /** Leiaute; padrão = o do ambiente (LEIAUTE_POR_AMBIENTE). */
+  versao?: VersaoLeiaute
   dhEmi: Date
   serie: string
   numero: number
@@ -246,15 +261,19 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     tag('email', email(t.email)) +
     '</toma>'
 
+  const versao = d.versao ?? versaoLeiaute(d.ambiente)
+  const v102 = versao === '1.02'
   const nbs = digitos(s.nbs)
+  const cNbs = tag('cNBS', nbs.length === 9 ? nbs : null)
   const serv =
     '<serv>' +
     `<locPrest><cLocPrestacao>${s.municipioPrestacao}</cLocPrestacao></locPrest>` +
     '<cServ>' +
     `<cTribNac>${digitos(s.codigoTributacaoNacional)}</cTribNac>` +
     tag('cTribMun', digitos(s.codigoTributacaoMunicipal) || null) +
-    tag('cNBS', nbs.length === 9 ? nbs : null) + // v1.02: cNBS antes de xDescServ
+    (v102 ? cNbs : '') + // 1.02: cNBS antes de xDescServ
     `<xDescServ>${texto(s.descricao, 2000)}</xDescServ>` +
+    (v102 ? '' : cNbs) + // 1.01: cNBS depois de xDescServ
     '</cServ>' +
     '</serv>'
 
@@ -272,7 +291,7 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     '</valores>'
 
   const xml =
-    `<DPS xmlns="${NAMESPACE_NFSE}" versao="${VERSAO_LEIAUTE}">` +
+    `<DPS xmlns="${NAMESPACE_NFSE}" versao="${versao}">` +
     `<infDPS Id="${id}">` +
     `<tpAmb>${d.ambiente === 'producao' ? 1 : 2}</tpAmb>` +
     `<dhEmi>${dataHoraBrasilia(d.dhEmi)}</dhEmi>` +
@@ -281,11 +300,11 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     `<nDPS>${d.numero}</nDPS>` +
     `<dCompet>${d.dataCompetencia}</dCompet>` +
     '<tpEmit>1</tpEmit>' +
-    '<finNFSe>0</finNFSe>' + // 0 = NFS-e regular
+    (v102 ? '<finNFSe>0</finNFSe>' : '') + // 1.02: 0 = NFS-e regular
     `<cLocEmi>${d.municipioEmissor}</cLocEmi>` +
     prest +
     toma +
-    '<indDest>0</indDest>' + // 0 = destinatário é o próprio tomador
+    (v102 ? '<indDest>0</indDest>' : '') + // 1.02: 0 = destinatário é o próprio tomador
     serv +
     valores +
     '</infDPS>' +
