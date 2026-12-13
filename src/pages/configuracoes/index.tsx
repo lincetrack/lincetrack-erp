@@ -5,6 +5,7 @@ interface WhatsAppStatus {
   connected: boolean
   connectionStatus: string
   number?: string | null
+  name?: string | null
   qrcode?: string | null
   error?: string | null
 }
@@ -35,7 +36,7 @@ export default function ConfiguracoesPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
-  const [countdown, setCountdown] = useState(25)
+  const [countdown, setCountdown] = useState(15)
 
   const fetchStatus = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -44,7 +45,7 @@ export default function ConfiguracoesPage() {
       const res = await fetch('/api/whatsapp/status')
       const data = await res.json()
       setWhatsapp(data)
-      setCountdown(25)
+      setCountdown(15)
     } catch {
       setWhatsapp({ connected: false, connectionStatus: 'error', qrcode: null })
     } finally {
@@ -57,16 +58,16 @@ export default function ConfiguracoesPage() {
     fetchStatus()
   }, [fetchStatus])
 
-  // Auto-refresh a cada 25s quando desconectado (para atualizar QR Code)
+  // Auto-refresh a cada 15s quando desconectado (para atualizar QR Code)
   useEffect(() => {
     if (whatsapp?.connected || !whatsapp) return
 
     const interval = setInterval(() => {
       fetchStatus(true)
-    }, 25000)
+    }, 15000)
 
     const tick = setInterval(() => {
-      setCountdown(prev => (prev <= 1 ? 25 : prev - 1))
+      setCountdown(prev => (prev <= 1 ? 15 : prev - 1))
     }, 1000)
 
     return () => {
@@ -129,7 +130,7 @@ export default function ConfiguracoesPage() {
                     </p>
                     {whatsapp.number && (
                       <p className="text-green-700 text-sm mt-1">
-                        Numero: +{whatsapp.number}
+                        Numero: +{whatsapp.number}{whatsapp.name ? ` (${whatsapp.name})` : ''}
                       </p>
                     )}
                     <p className="text-green-600 text-xs mt-1">
@@ -172,6 +173,29 @@ export default function ConfiguracoesPage() {
                   </p>
                 </div>
               </div>
+            ) : statusKey === 'error' ? (
+              /* ===== ERRO AO CONSULTAR Z-API ===== */
+              <div className="space-y-4">
+                <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="font-semibold text-red-800">Nao foi possivel consultar a Z-API</p>
+                  <p className="text-red-700 text-sm mt-2">
+                    Isso nao significa que o WhatsApp esteja desconectado. Verifique o ZAPI_TOKEN
+                    (Secret Key do painel Omni → Seguranca), o ZAPI_CHANNEL_ID e a assinatura do canal.
+                  </p>
+                  {whatsapp?.error && (
+                    <p className="mt-3 bg-white border border-red-100 rounded p-2 text-xs font-mono text-red-700 break-all">
+                      {whatsapp.error}
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={() => fetchStatus()}
+                  disabled={refreshing}
+                  className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors text-sm disabled:opacity-50"
+                >
+                  {refreshing ? 'Verificando...' : '🔄 Tentar novamente'}
+                </button>
+              </div>
             ) : (
               /* ===== DESCONECTADO ===== */
               <div className="space-y-5">
@@ -206,6 +230,9 @@ export default function ConfiguracoesPage() {
                 ) : (
                   <div className="flex flex-col items-center gap-3 py-6">
                     <p className="text-gray-500 text-sm">Conecte o WhatsApp pelo painel da Z-API ou aguarde o QR Code</p>
+                    {whatsapp?.error && (
+                      <p className="text-xs text-red-600 font-mono break-all text-center">{whatsapp.error}</p>
+                    )}
                     <button
                       onClick={() => fetchStatus()}
                       disabled={refreshing}
