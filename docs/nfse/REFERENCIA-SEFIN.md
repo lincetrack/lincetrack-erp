@@ -70,3 +70,4 @@ Erros da Sefin vêm como `{"tipoAmbiente", "dataHoraProcessamento", "erro": {"co
 - **E0625:** ME/EPP do Simples (`opSimpNac=3`) com ISS apurado pelo SN (`regApTribSN=1`) e sem retenção **não** informa `pAliq`.
 - **Primeira NFS-e autorizada** (homologação, 13/12/2026, série 999): HTTP 201. A chave de acesso é **alfanumérica** (`[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`, ex.: `...0999DRF35`), não só dígitos. A NFS-e traz `xNBS`, `procEmi`, `nDFSe` e o `emit` completo (nome/endereço do cadastro nacional).
 - **E0014** é o único código tratado como "DPS já processada" (o texto livre gerava falso positivo).
+- **E0245** (tomador CPF): a SEFIN compara o `cMun` do endereço com o município do CPF na Receita Federal. O endereço do tomador é opcional; ao receber E0245 o sistema reenvia a mesma DPS sem `<end>` e grava um aviso na nota (validado em homologação: HTTP 201).
