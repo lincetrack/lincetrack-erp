@@ -10,6 +10,8 @@ import type { CertificadoA1 } from './certificado'
  * NFSE_ASSINATURA=sha256 (sem mudar código).
  */
 
+export const DECLARACAO_XML = '<?xml version="1.0" encoding="UTF-8"?>'
+
 const C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315'
 const ENVELOPED = 'http://www.w3.org/2000/09/xmldsig#enveloped-signature'
 
@@ -51,8 +53,9 @@ export function assinarXml(xml: string, elemento: 'infDPS' | 'infPedReg', cert: 
     transforms: [ENVELOPED, C14N],
     digestAlgorithm: alg.digest,
   })
-  sig.computeSignature(xml, { location: { reference: '/*', action: 'append' } })
-  return sig.getSignedXml()
+  sig.computeSignature(xml.replace(/^<\?xml[^>]*\?>\s*/, ''), { location: { reference: '/*', action: 'append' } })
+  // A SEFIN exige a declaração UTF-8 explícita (E1229). Fica fora da área assinada.
+  return DECLARACAO_XML + sig.getSignedXml()
 }
 
 /** Verifica a assinatura (usado em testes e diagnóstico). */
