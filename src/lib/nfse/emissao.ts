@@ -230,7 +230,17 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
       })
       .select(COLUNAS_LEVES)
       .single()
-    if (ehUnicidade(error)) throw new ErroEmissao('Já existe uma NFS-e ativa para esta fatura.', 409)
+    if (ehUnicidade(error)) {
+      // Unicidade do número/Id da DPS (não da fatura): mensagem própria, o número já foi consumido
+      if (/id_dps|numero_dps|serie/i.test(`${error?.message} ${(error as any)?.details}`)) {
+        throw new ErroEmissao(
+          `O número de DPS ${serie}/${numero} já está em uso (${error?.message}). Nada foi enviado à SEFIN. ` +
+            'Se acabou de entrar em produção, rode a migration supabase-migration-nfse-id-dps-ambiente.sql.',
+          409
+        )
+      }
+      throw new ErroEmissao('Já existe uma NFS-e ativa para esta fatura.', 409)
+    }
     if (error || !data) throw new Error(`Falha ao registrar a NFS-e: ${error?.message}`)
     nota = data as unknown as Nfse
   }

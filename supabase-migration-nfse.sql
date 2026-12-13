@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS nfses (
   ambiente TEXT NOT NULL CHECK (ambiente IN ('producao_restrita','producao')),
   serie VARCHAR(5) NOT NULL,
   numero_dps BIGINT NOT NULL,
-  id_dps VARCHAR(45) NOT NULL UNIQUE,
+  id_dps VARCHAR(45) NOT NULL, -- único por ambiente (uq_nfses_ambiente_id_dps)
   chave_acesso VARCHAR(50) UNIQUE,
   numero_nfse VARCHAR(20),
   situacao TEXT NOT NULL DEFAULT 'processando'
@@ -127,6 +127,7 @@ CREATE INDEX IF NOT EXISTS idx_nfses_cliente_id ON nfses(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_nfses_competencia ON nfses(competencia);
 CREATE INDEX IF NOT EXISTS idx_nfses_data_emissao ON nfses(data_emissao);
 CREATE INDEX IF NOT EXISTS idx_nfses_situacao ON nfses(situacao);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_nfses_ambiente_id_dps ON nfses(ambiente, id_dps);
 
 -- Idempotência: só uma nota ativa por fatura/ambiente
 CREATE UNIQUE INDEX IF NOT EXISTS uq_nfse_fatura_ativa
