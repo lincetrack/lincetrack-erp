@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import MainLayout from '@/components/Layout/MainLayout'
+import { apiFetch } from '@/lib/apiFetch'
 import InvoiceModal from '@/components/Faturas/InvoiceModal'
 import { Fatura, Cliente } from '@/types'
 import { formatCurrency, formatDate, generateWhatsappLink } from '@/utils/formatters'
@@ -81,7 +82,7 @@ export default function FaturasPage() {
   const handleSendViaApi = async (fatura: Fatura, tipo: 'cobranca' | 'recobranca') => {
     setSendingApiId(fatura.id)
     try {
-      const response = await fetch('/api/whatsapp/send', {
+      const response = await apiFetch('/api/whatsapp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ faturaId: fatura.id, tipo }),
@@ -108,7 +109,7 @@ export default function FaturasPage() {
 
     try {
       // Busca faturas pendentes do dia
-      const listRes = await fetch('/api/whatsapp/batch-today', { method: 'POST' })
+      const listRes = await apiFetch('/api/whatsapp/batch-today', { method: 'POST' })
       const listData = await listRes.json()
       if (!listRes.ok) throw new Error(listData.error || 'Erro ao buscar faturas')
 
@@ -128,7 +129,7 @@ export default function FaturasPage() {
         setBatchProgress({ ...progress })
 
         try {
-          const sendRes = await fetch('/api/whatsapp/send', {
+          const sendRes = await apiFetch('/api/whatsapp/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ faturaId: pendentes[i].id, tipo: 'cobranca' }),

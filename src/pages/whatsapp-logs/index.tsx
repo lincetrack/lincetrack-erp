@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import MainLayout from '@/components/Layout/MainLayout'
+import { apiFetch } from '@/lib/apiFetch'
 
 interface WhatsAppLog {
   id: string
@@ -21,7 +22,7 @@ export default function WhatsAppLogsPage() {
     setLoading(true)
     try {
       const statusParam = filterStatus !== 'todos' ? `&status=${filterStatus}` : ''
-      const res = await fetch(`/api/whatsapp/logs?limit=200${statusParam}`)
+      const res = await apiFetch(`/api/whatsapp/logs?limit=200${statusParam}`)
       const data = await res.json()
       setLogs(data.logs || [])
     } catch {

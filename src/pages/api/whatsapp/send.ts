@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireUser } from '@/lib/apiAuth'
 import { createClient } from '@supabase/supabase-js'
 import { zapiService } from '@/services/zapiService'
 import { generateBillingMessage, generateOverdueMessage } from '@/utils/formatters'
@@ -9,6 +10,9 @@ const supabase = createClient(
 )
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const user = await requireUser(req, res)
+  if (!user) return
+
   if (req.method !== 'POST') return res.status(405).end()
 
   const { faturaId, tipo } = req.body as { faturaId: string; tipo: 'cobranca' | 'recobranca' }
