@@ -42,6 +42,8 @@ export type ConfigFiscalParcial = Partial<
     | 'serie_dps'
     | 'proximo_numero_dps'
     | 'proximo_numero_dps_producao'
+    | 'leiaute_producao'
+    | 'leiaute_restrita'
     | 'servico_padrao_id'
     | 'modelo_descricao'
     | 'competencia_base'

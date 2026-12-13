@@ -175,6 +175,9 @@ export interface NfseConfig {
   proximo_numero_dps: number
   /** Próximo nº da DPS em Produção (migration supabase-migration-nfse-numeracao-ambiente.sql) */
   proximo_numero_dps_producao?: number
+  /** Leiaute da DPS: auto | 1.01 | 1.02 (migration supabase-migration-nfse-leiaute.sql) */
+  leiaute_producao?: 'auto' | '1.01' | '1.02'
+  leiaute_restrita?: 'auto' | '1.01' | '1.02'
   servico_padrao_id: string | null
   modelo_descricao: string
   competencia_base: 'vencimento' | 'pagamento'

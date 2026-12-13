@@ -10,7 +10,7 @@ import {
   montarDps,
   montarIdDps,
   outraVersao,
-  versaoLeiaute,
+  leiauteConfigurado,
 } from './dps'
 import { assinarXml } from './assinatura'
 import { CodigoMotivoCancelamento, MOTIVOS_CANCELAMENTO, montarPedidoCancelamento } from './evento'
@@ -266,7 +266,7 @@ export async function emitirNfse(faturaId: string, userId: string): Promise<Resu
       : null
 
   /** Monta e assina; semEndereco = tomador sem o bloco de endereço (opcional p/ CPF). */
-  const montagem: { semEndereco: boolean; versao: VersaoLeiaute } = { semEndereco: false, versao: versaoLeiaute(ambiente) }
+  const montagem: { semEndereco: boolean; versao: VersaoLeiaute } = { semEndereco: false, versao: leiauteConfigurado(ambiente, config) }
   const montarAssinada = () => {
     const semEndereco = montagem.semEndereco
     const { xml } = montarDps({
@@ -470,6 +470,7 @@ export async function cancelarNfse(
   try {
     const { xml } = montarPedidoCancelamento({
       ambiente: nota.ambiente,
+      versao: leiauteConfigurado(nota.ambiente, config),
       dhEvento: new Date(Date.now() - 60_000),
       cnpjAutor: config.prestador_cnpj!,
       chaveAcesso: nota.chave_acesso,
@@ -488,7 +489,7 @@ export async function cancelarNfse(
       // o ambiente usa o outro leiaute (produção 1.01 x restrita 1.02)
       const { xml } = montarPedidoCancelamento({
         ambiente: nota.ambiente,
-        versao: outraVersao(versaoLeiaute(nota.ambiente)),
+        versao: outraVersao(leiauteConfigurado(nota.ambiente, config)),
         dhEvento: new Date(Date.now() - 60_000),
         cnpjAutor: config.prestador_cnpj!,
         chaveAcesso: nota.chave_acesso,

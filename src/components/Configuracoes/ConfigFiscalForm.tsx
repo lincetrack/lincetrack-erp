@@ -226,6 +226,9 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
   const [numero, setNumero] = useState(String(c.proximo_numero_dps))
   const temContadorProducao = c.proximo_numero_dps_producao != null
   const [numeroProducao, setNumeroProducao] = useState(String(c.proximo_numero_dps_producao ?? 1))
+  const temLeiaute = c.leiaute_producao != null
+  const [leiauteProducao, setLeiauteProducao] = useState<'auto' | '1.01' | '1.02'>(c.leiaute_producao ?? 'auto')
+  const [leiauteRestrita, setLeiauteRestrita] = useState<'auto' | '1.01' | '1.02'>(c.leiaute_restrita ?? 'auto')
   const [base, setBase] = useState<'vencimento' | 'pagamento'>(c.competencia_base)
   const [modelo, setModelo] = useState(c.modelo_descricao)
   const { saving, erro, ok, executar, setErro } = useSalvar()
@@ -263,6 +266,7 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
         serie_dps: serie,
         proximo_numero_dps: n,
         ...(temContadorProducao ? { proximo_numero_dps_producao: np } : {}),
+        ...(temLeiaute ? { leiaute_producao: leiauteProducao, leiaute_restrita: leiauteRestrita } : {}),
         competencia_base: base,
         modelo_descricao: modelo,
       })
@@ -301,6 +305,30 @@ export function EmissaoCard({ dados, onAtualizar }: Props) {
           <Campo label="Próximo nº da DPS — Homologação" hint="Produção restrita (testes)">
             <input className={inputCls} value={numero} inputMode="numeric" onChange={e => setNumero(e.target.value.replace(/\D/g, ''))} />
           </Campo>
+          <Campo
+            label="Leiaute da DPS — Produção"
+            hint={temLeiaute ? 'Automático = 1.01 (SEFIN de produção 1.6)' : 'Rode a migration supabase-migration-nfse-leiaute.sql'}
+          >
+            <select className={inputCls} value={leiauteProducao} disabled={!temLeiaute} onChange={e => setLeiauteProducao(e.target.value as 'auto' | '1.01' | '1.02')}>
+              <option value="auto">Automático (recomendado)</option>
+              <option value="1.01">1.01</option>
+              <option value="1.02">1.02 (NT 009)</option>
+            </select>
+          </Campo>
+          <Campo
+            label="Leiaute da DPS — Homologação"
+            hint={temLeiaute ? 'Automático = 1.02 (SEFIN de homologação 1.8)' : 'Rode a migration supabase-migration-nfse-leiaute.sql'}
+          >
+            <select className={inputCls} value={leiauteRestrita} disabled={!temLeiaute} onChange={e => setLeiauteRestrita(e.target.value as 'auto' | '1.01' | '1.02')}>
+              <option value="auto">Automático (recomendado)</option>
+              <option value="1.01">1.01</option>
+              <option value="1.02">1.02 (NT 009)</option>
+            </select>
+          </Campo>
+          <p className="sm:col-span-2 text-xs text-gray-500 -mt-2">
+            Se a SEFIN recusar a versão escolhida (erro E1235 de versão), o sistema reenvia a mesma DPS na outra versão
+            automaticamente. Use estes campos quando a Receita atualizar o ambiente.
+          </p>
           <Campo label="Base da competência" hint="Confirme com o contador.">
             <select className={inputCls} value={base} onChange={e => setBase(e.target.value as 'vencimento' | 'pagamento')}>
               <option value="vencimento">Mês do vencimento da fatura</option>
