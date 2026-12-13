@@ -1,212 +1,228 @@
 {
- "project": "Lince Track ERP",
- "updated": "2026-12-13",
- "stack": [
-  "Next.js 14.2 Pages Router",
-  "React 18",
-  "TypeScript",
-  "Supabase",
-  "Tailwind",
-  "Vercel iad1",
-  "vitest"
- ],
- "structure": {
-  "src/pages": "UI routes + api",
-  "src/components": [
-   "Auth",
-   "Clientes",
-   "Configuracoes",
-   "Contratos",
-   "Dashboard",
-   "Faturas",
-   "Layout",
-   "Navbar",
-   "NotasFiscais",
-   "Propostas",
-   "Sidebar"
+  "project": "Lince Track ERP",
+  "updated": "2026-12-13 (PR #30)",
+  "stack": [
+    "Next.js 14.2 Pages Router",
+    "React 18",
+    "TypeScript",
+    "Supabase",
+    "Tailwind",
+    "Vercel iad1",
+    "vitest"
   ],
-  "src/services": [
-   "clienteService",
-   "veiculoService",
-   "faturaService",
-   "despesaService",
-   "contratoService",
-   "propostaService",
-   "zapiService",
-   "nfseService"
+  "structure": {
+    "src/pages": "UI routes + api",
+    "src/components": [
+      "Auth",
+      "Clientes",
+      "Configuracoes",
+      "Contratos",
+      "Dashboard",
+      "Faturas",
+      "Layout",
+      "Navbar",
+      "NotasFiscais",
+      "Propostas",
+      "Sidebar"
+    ],
+    "src/services": [
+      "clienteService",
+      "veiculoService",
+      "faturaService",
+      "despesaService",
+      "contratoService",
+      "propostaService",
+      "zapiService",
+      "nfseService"
+    ],
+    "src/lib": [
+      "supabase",
+      "apiAuth",
+      "apiFetch",
+      "cobranca",
+      "pix",
+      "nfse/"
+    ],
+    "src/hooks": [
+      "useAuth",
+      "useLocalStorage",
+      "useViaCep"
+    ],
+    "src/utils": [
+      "formatters",
+      "documento"
+    ],
+    "docs/nfse": [
+      "REQUISITOS-NFSE.md",
+      "DESIGN-NFSE.md",
+      "WORKFLOW-NFSE.md",
+      "REFERENCIA-SEFIN.md",
+      "xsd/v1.01",
+      "xsd/v1.02"
+    ],
+    "scripts": [
+      "validar-xsd.py"
+    ]
+  },
+  "routes": {
+    "ui": [
+      "/dashboard",
+      "/clientes",
+      "/faturas",
+      "/notas-fiscais",
+      "/relatorios",
+      "/propostas",
+      "/despesas",
+      "/contratos",
+      "/aniversariantes",
+      "/configuracoes",
+      "/configuracoes/fiscal",
+      "/whatsapp-logs"
+    ],
+    "stubs": [
+      "/vendas",
+      "/produtos",
+      "/estoque"
+    ],
+    "api": {
+      "cron": [
+        "cron/cobranca-automatica"
+      ],
+      "automacao": [
+        "automacao/config"
+      ],
+      "whatsapp": [
+        "send",
+        "batch-today",
+        "logs",
+        "status",
+        "simulador"
+      ],
+      "nfse": [
+        "config",
+        "certificado",
+        "diagnostico",
+        "validar",
+        "emitir",
+        "exportar",
+        "[id]/reconciliar",
+        "[id]/cancelar",
+        "[id]/xml",
+        "[id]/pdf",
+        "[id]/whatsapp"
+      ]
+    }
+  },
+  "nfse": {
+    "leiaute": {
+      "producao": "1.01",
+      "producao_restrita": "1.02",
+      "configuravel": "nfse_config.leiaute_producao|leiaute_restrita",
+      "retry": "E1235 -> outra versao"
+    },
+    "sefin": "https://sefin.nfse.gov.br/SefinNacional",
+    "sefinRestrita": "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
+    "adn": "https://adn.nfse.gov.br",
+    "modules": {
+      "certificado": "A1 pfx + AES-256-GCM",
+      "sefinClient": "mTLS SEFIN/ADN",
+      "dps": "DPS builder",
+      "assinatura": "XMLDSig + UTF-8 decl",
+      "evento": "cancel e101101",
+      "validacao": "tomador/fatura/competencia",
+      "emissao": "emit/reconcile/cancel",
+      "danfse": "local PDF v2.1",
+      "pdf": "storage bucket nfse",
+      "exportacao": "monthly ZIP",
+      "mensagem": "WhatsApp caption",
+      "exemplo": "fictional NFS-e for simulator"
+    },
+    "numeracao": "nfse_reservar_numero_ambiente(p_ambiente); unique (ambiente,id_dps)",
+    "danfse": "portal layout v2.0"
+  },
+  "database": {
+    "tables": [
+      "clientes",
+      "veiculos",
+      "faturas",
+      "despesas",
+      "propostas_comerciais",
+      "contratos",
+      "whatsapp_logs",
+      "automacao_config",
+      "nfse_config",
+      "nfse_servicos",
+      "nfse_certificado",
+      "nfses"
+    ],
+    "views": [
+      "v_clientes_resumo",
+      "v_faturas_detalhadas",
+      "v_resumo_financeiro_mensal",
+      "v_despesas_por_categoria",
+      "v_aniversariantes_mes"
+    ],
+    "functions": [
+      "nfse_reservar_numero"
+    ],
+    "storage": [
+      "nfse"
+    ]
+  },
+  "env": [
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "CRON_SECRET",
+    "ZAPI_CHANNEL_ID",
+    "ZAPI_TOKEN",
+    "WHATSAPP_TEST_NUMBER",
+    "NFSE_CERT_ENCRYPTION_KEY",
+    "NFSE_ASSINATURA (optional)"
   ],
-  "src/lib": [
-   "supabase",
-   "apiAuth",
-   "apiFetch",
-   "cobranca",
-   "pix",
-   "nfse/"
-  ],
-  "src/hooks": [
-   "useAuth",
-   "useLocalStorage",
-   "useViaCep"
-  ],
-  "src/utils": [
-   "formatters",
-   "documento"
-  ],
-  "docs/nfse": [
-   "REQUISITOS-NFSE.md",
-   "DESIGN-NFSE.md",
-   "WORKFLOW-NFSE.md",
-   "REFERENCIA-SEFIN.md",
-   "xsd/v1.01",
-   "xsd/v1.02"
-  ],
-  "scripts": [
-   "validar-xsd.py"
-  ]
- },
- "routes": {
-  "ui": [
-   "/dashboard",
-   "/clientes",
-   "/faturas",
-   "/notas-fiscais",
-   "/relatorios",
-   "/propostas",
-   "/despesas",
-   "/contratos",
-   "/aniversariantes",
-   "/configuracoes",
-   "/configuracoes/fiscal",
-   "/whatsapp-logs"
-  ],
-  "stubs": [
-   "/vendas",
-   "/produtos",
-   "/estoque"
-  ],
-  "api": {
-   "cron": [
-    "cron/cobranca-automatica"
-   ],
-   "automacao": [
-    "automacao/config"
-   ],
-   "whatsapp": [
-    "send",
-    "batch-today",
-    "logs",
-    "status",
-    "simulador"
-   ],
-   "nfse": [
-    "config",
-    "certificado",
-    "diagnostico",
-    "validar",
-    "emitir",
-    "exportar",
-    "[id]/reconciliar",
-    "[id]/cancelar",
-    "[id]/xml",
-    "[id]/pdf",
-    "[id]/whatsapp"
-   ]
-  }
- },
- "nfse": {
-  "leiaute": "1.02",
-  "sefin": "https://sefin.nfse.gov.br/SefinNacional",
-  "sefinRestrita": "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
-  "adn": "https://adn.nfse.gov.br",
-  "modules": {
-   "certificado": "A1 pfx + AES-256-GCM",
-   "sefinClient": "mTLS SEFIN/ADN",
-   "dps": "DPS builder",
-   "assinatura": "XMLDSig + UTF-8 decl",
-   "evento": "cancel e101101",
-   "validacao": "tomador/fatura/competencia",
-   "emissao": "emit/reconcile/cancel",
-   "danfse": "local PDF v2.1",
-   "pdf": "storage bucket nfse",
-   "exportacao": "monthly ZIP",
-   "mensagem": "WhatsApp caption",
-   "exemplo": "fictional NFS-e for simulator"
-  }
- },
- "database": {
-  "tables": [
-   "clientes",
-   "veiculos",
-   "faturas",
-   "despesas",
-   "propostas_comerciais",
-   "contratos",
-   "whatsapp_logs",
-   "automacao_config",
-   "nfse_config",
-   "nfse_servicos",
-   "nfse_certificado",
-   "nfses"
-  ],
-  "views": [
-   "v_clientes_resumo",
-   "v_faturas_detalhadas",
-   "v_resumo_financeiro_mensal",
-   "v_despesas_por_categoria",
-   "v_aniversariantes_mes"
-  ],
-  "functions": [
-   "nfse_reservar_numero"
-  ],
-  "storage": [
-   "nfse"
-  ]
- },
- "env": [
-  "NEXT_PUBLIC_SUPABASE_URL",
-  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  "SUPABASE_SERVICE_ROLE_KEY",
-  "CRON_SECRET",
-  "ZAPI_CHANNEL_ID",
-  "ZAPI_TOKEN",
-  "WHATSAPP_TEST_NUMBER",
-  "NFSE_CERT_ENCRYPTION_KEY",
-  "NFSE_ASSINATURA (optional)"
- ],
- "tests": {
-  "framework": "vitest",
-  "count": 26,
-  "files": {
-   "src/lib/nfse/dps.test.ts": 14,
-   "src/lib/nfse/certificado.test.ts": 5,
-   "src/lib/nfse/danfse.test.ts": 3,
-   "src/utils/documento.test.ts": 4
-  }
- },
- "commands": {
-  "dev": "npm run dev",
-  "test": "npm test",
-  "lint": "npm run lint",
-  "build": "npm run build",
-  "xsd": "python scripts/validar-xsd.py <dir>"
- },
- "dependencies": {
-  "next": "14.2.35",
-  "@supabase/supabase-js": "^2.39",
-  "@tanstack/react-query": "^5.17",
-  "jspdf": "^4.2.1",
-  "jszip": "^3.10.1",
-  "node-forge": "^1.4.4",
-  "xml-crypto": "^6.4.0",
-  "@xmldom/xmldom": "^0.9.12",
-  "qrcode": "^1.5.4",
-  "vitest": "^3.2.7"
- },
- "documentation": {
-  "CLAUDE.md": "project guide",
-  "INDEX.md": "detailed KB",
-  "README.md": "setup",
-  "VALIDACAO-DATABASE.md": "DB checklist",
-  "docs/nfse/": "NFS-e requisitos, design, workflow, REFERENCIA-SEFIN, XSDs"
- }
+  "tests": {
+    "total": 44,
+    "files": {
+      "lib/nfse/dps.test.ts": 18,
+      "lib/nfse/certificado.test.ts": 5,
+      "lib/nfse/danfse.test.ts": 5,
+      "lib/cobranca.test.ts": 6,
+      "lib/paginacao.test.ts": 3,
+      "lib/ibge.test.ts": 2,
+      "utils/documento.test.ts": 5
+    }
+  },
+  "commands": {
+    "dev": "npm run dev",
+    "test": "npm test",
+    "lint": "npm run lint",
+    "build": "npm run build",
+    "xsd": "python scripts/validar-xsd.py <dir>"
+  },
+  "dependencies": {
+    "next": "14.2.35",
+    "@supabase/supabase-js": "^2.39",
+    "@tanstack/react-query": "^5.17",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.1",
+    "node-forge": "^1.4.4",
+    "xml-crypto": "^6.4.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "qrcode": "^1.5.4",
+    "vitest": "^3.2.7"
+  },
+  "documentation": {
+    "CLAUDE.md": "project guide",
+    "INDEX.md": "detailed KB",
+    "README.md": "setup",
+    "VALIDACAO-DATABASE.md": "DB checklist",
+    "docs/nfse/": "NFS-e requisitos, design, workflow, REFERENCIA-SEFIN, XSDs"
+  },
+  "cobranca": {
+    "janelas": "cobranca D-dias_antes_cobranca ate vespera da recobranca; recobranca D+dias_recobranca(4) +3 dias de retomada; domingo nao envia",
+    "ritmo": "1 cliente por execucao, espera 0-15s, minimo 40s (auto) / 20s manual e NFS-e (HTTP 429), 3-6s entre mensagem e Pix, lote manual 30-60s",
+    "cron": "* 11-14 * * * UTC (08-12h BRT)",
+    "config": "automacao_config: ativo, data_inicio, dias_recobranca, dias_antes_cobranca, limite_diario (250)"
+  },
+  "paginacao": "src/lib/paginacao.ts buscarTodasPaginas (limite 1000 do Supabase)"
 }
