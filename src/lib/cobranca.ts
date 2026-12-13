@@ -31,6 +31,24 @@ export function somarDias(data: string, dias: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** Dia da semana de uma data YYYY-MM-DD (0 = domingo ... 6 = sábado) */
+export function diaDaSemana(data: string): number {
+  return new Date(`${data}T12:00:00Z`).getUTCDay()
+}
+
+/**
+ * Datas de vencimento que devem ser processadas hoje para um atraso de N dias.
+ * Domingo: retorna [] (nada é enviado).
+ * Segunda: inclui também o vencimento que cairia no domingo.
+ *   ex.: atraso 0 numa segunda 11/01 -> ['2027-01-11', '2027-01-10']
+ */
+export function vencimentosDoDia(hoje: string, atraso: number): string[] {
+  const semana = diaDaSemana(hoje)
+  if (semana === 0) return []
+  const base = somarDias(hoje, -atraso)
+  return semana === 1 ? [base, somarDias(base, -1)] : [base]
+}
+
 export type TipoCobranca = 'cobranca' | 'recobranca'
 
 export interface FaturaEnvio {

@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireUser } from '@/lib/apiAuth'
-import { supabaseAdmin, hojeBrasil, somarDias } from '@/lib/cobranca'
+import { supabaseAdmin, hojeBrasil, vencimentosDoDia } from '@/lib/cobranca'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const user = await requireUser(req, res)
@@ -32,13 +32,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const hoje = hojeBrasil()
-  const vencRecobranca = somarDias(hoje, -config.dias_recobranca)
+  const vencCobranca = vencimentosDoDia(hoje, 0)
+  const vencRecobranca = vencimentosDoDia(hoje, config.dias_recobranca)
+  // Domingo: lista vazia -> usa data impossível para a contagem dar 0
+  const ou = (l: string[]) => (l.length ? l : ['1900-01-01'])
 
   const [cobrancaHoje, recobrancaHoje, enviadosHoje] = await Promise.all([
     supabaseAdmin
       .from('faturas')
       .select('id', { count: 'exact', head: true })
-      .eq('data_vencimento', hoje)
+      .in('data_vencimento', ou(vencCobranca))
       .in('status', ['pendente', 'atrasado'])
       .eq('enviado_whatsapp', false)
       .is('auto_cobranca_em', null)
@@ -46,7 +49,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     supabaseAdmin
       .from('faturas')
       .select('id', { count: 'exact', head: true })
-      .eq('data_vencimento', vencRecobranca)
+      .in('data_vencimento', ou(vencRecobranca))
       .in('status', ['pendente', 'atrasado'])
       .is('auto_recobranca_em', null)
       .gte('data_vencimento', config.data_inicio),
@@ -61,10 +64,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     instalado: true,
     ...config,
     hoje,
+    domingo: vencCobranca.length === 0,
     pendentes: {
       cobranca: cobrancaHoje.count ?? 0,
       recobranca: recobrancaHoje.count ?? 0,
-      vencimentoRecobranca: vencRecobranca,
+      vencimentosCobranca: vencCobranca,
+      vencimentosRecobranca: vencRecobranca,
     },
     enviadosHoje: enviadosHoje.count ?? 0,
   })

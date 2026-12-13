@@ -7,6 +7,8 @@ import {
   hojeBrasil,
   horaBrasil,
   somarDias,
+  diaDaSemana,
+  vencimentosDoDia,
   TipoCobranca,
 } from '@/lib/cobranca'
 
@@ -16,6 +18,8 @@ import {
  * e o limite de duração das funções da Vercel.
  *
  * Ordem: 1) cobrança D+0 (vence hoje)  2) recobrança D+N (venceu há N dias, padrão 4)
+ * Domingo: nada é enviado. Segunda-feira envia também o que seria de domingo
+ * (cobrança de quem venceu no domingo e recobrança cujo D+N caiu no domingo).
  * Ver supabase-migration-cobranca-automatica.sql e supabase-cron-cobranca-automatica.sql
  */
 
@@ -36,7 +40,7 @@ type Etapa = {
   tipo: TipoCobranca
   colunaEm: 'auto_cobranca_em' | 'auto_recobranca_em'
   colunaTentativas: 'auto_cobranca_tentativas' | 'auto_recobranca_tentativas'
-  vencimento: string
+  vencimentos: string[]
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -64,32 +68,41 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).json({ acao: 'nenhuma', motivo: `fora da janela (${hora}h)` })
   }
 
+  // 3) Domingo não envia; segunda-feira recupera o que seria de domingo
+  if (diaDaSemana(hoje) === 0) {
+    return res.status(200).json({ acao: 'nenhuma', motivo: 'domingo — envios ficam para segunda-feira' })
+  }
+  const dias = config.dias_recobranca ?? 4
+  const alvos = (atraso: number) => vencimentosDoDia(hoje, atraso)
+
   const etapas: Etapa[] = [
     {
       tipo: 'cobranca',
       colunaEm: 'auto_cobranca_em',
       colunaTentativas: 'auto_cobranca_tentativas',
-      vencimento: hoje,
+      vencimentos: alvos(0),
     },
     {
       tipo: 'recobranca',
       colunaEm: 'auto_recobranca_em',
       colunaTentativas: 'auto_recobranca_tentativas',
-      vencimento: somarDias(hoje, -(config.dias_recobranca ?? 4)),
+      vencimentos: alvos(dias),
     },
   ]
 
   for (const etapa of etapas) {
     // Só faturas a partir da data de início configurada
-    if (etapa.vencimento < config.data_inicio) continue
+    const vencimentos = etapa.vencimentos.filter(v => v >= config.data_inicio)
+    if (!vencimentos.length) continue
 
     let query = supabaseAdmin
       .from('faturas')
       .select('id, cliente_id, cliente_nome, valor, data_vencimento, status, ' + etapa.colunaTentativas)
-      .eq('data_vencimento', etapa.vencimento)
+      .in('data_vencimento', vencimentos)
       .in('status', STATUS_EM_ABERTO)
       .is(etapa.colunaEm, null)
       .lt(etapa.colunaTentativas, MAX_TENTATIVAS)
+      .order('data_vencimento')
       .order('cliente_nome')
       .limit(1)
 

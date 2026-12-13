@@ -8,7 +8,13 @@ interface AutomacaoConfig {
   data_inicio?: string
   dias_recobranca?: number
   hoje?: string
-  pendentes?: { cobranca: number; recobranca: number; vencimentoRecobranca: string }
+  domingo?: boolean
+  pendentes?: {
+    cobranca: number
+    recobranca: number
+    vencimentosCobranca: string[]
+    vencimentosRecobranca: string[]
+  }
   enviadosHoje?: number
 }
 
@@ -110,6 +116,7 @@ export default function AutomacaoCobrancaCard() {
               <p className="font-medium mb-1">Como funciona</p>
               <ul className="space-y-1 text-blue-700 list-disc list-inside">
                 <li><strong>No dia do vencimento:</strong> mensagem de cobrança</li>
+                <li>Vencimento no <strong>domingo</strong>: a cobrança vai na segunda-feira (domingo não envia nada)</li>
                 <li><strong>{dias} dias depois</strong>, se não estiver paga: mensagem de recobrança</li>
                 <li>Depois disso a cobrança fica com o financeiro</li>
                 <li>Um cliente a cada ~2 minutos; faturas pagas não recebem mensagem</li>
@@ -120,6 +127,12 @@ export default function AutomacaoCobrancaCard() {
               </ul>
             </div>
 
+            {config.domingo && (
+              <div className="p-3 bg-gray-50 border rounded-lg text-sm text-gray-600">
+                Hoje é domingo — nenhuma mensagem automática é enviada. Os envios de hoje vão na segunda-feira.
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="p-3 bg-gray-50 border rounded-lg">
                 <p className="text-gray-500 text-xs uppercase tracking-wider">Cobranças a enviar hoje</p>
@@ -128,9 +141,9 @@ export default function AutomacaoCobrancaCard() {
               <div className="p-3 bg-gray-50 border rounded-lg">
                 <p className="text-gray-500 text-xs uppercase tracking-wider">Recobranças a enviar hoje</p>
                 <p className="text-2xl font-semibold text-gray-800 mt-1">{config.pendentes?.recobranca ?? 0}</p>
-                {config.pendentes?.vencimentoRecobranca && (
+                {!!config.pendentes?.vencimentosRecobranca?.length && (
                   <p className="text-xs text-gray-500 mt-1">
-                    vencidas em {formatDate(config.pendentes.vencimentoRecobranca)}
+                    vencidas em {config.pendentes.vencimentosRecobranca.map(formatDate).join(' e ')}
                   </p>
                 )}
               </div>
