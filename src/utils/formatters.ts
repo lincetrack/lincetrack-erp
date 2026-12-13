@@ -121,3 +121,12 @@ Atenciosamente,
 export function hojeSaoPaulo(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 }
+
+/**
+ * Status de uma fatura em aberto segue o vencimento: vencida (antes de hoje) = atrasado,
+ * senão pendente. Fatura paga não muda. Usado ao criar/editar e na rotina diária.
+ */
+export function statusPorVencimento<S extends string>(dataVencimento: string, statusAtual: S, hoje = hojeSaoPaulo()): S | 'pendente' | 'atrasado' {
+  if (statusAtual === 'pago') return statusAtual
+  return dataVencimento < hoje ? 'atrasado' : 'pendente'
+}

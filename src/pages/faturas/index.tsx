@@ -5,7 +5,7 @@ import { apiFetch } from '@/lib/apiFetch'
 import { pixDaFatura } from '@/lib/pix'
 import InvoiceModal from '@/components/Faturas/InvoiceModal'
 import { Fatura, Cliente } from '@/types'
-import { formatCurrency, formatDate, generateWhatsappLink, hojeSaoPaulo } from '@/utils/formatters'
+import { formatCurrency, formatDate, generateWhatsappLink, hojeSaoPaulo, statusPorVencimento } from '@/utils/formatters'
 import { faturaService } from '@/services/faturaService'
 import { clienteService } from '@/services/clienteService'
 import { emitirNota, notasPorFaturas, NfseApiError, NfseLista } from '@/services/nfseService'
@@ -54,6 +54,9 @@ export default function FaturasPage() {
   // Carregar do Supabase
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [faturas, setFaturas] = useState<Fatura[]>([])
+  // travas contra duplo clique (gerar/criar/salvar demoram alguns segundos)
+  const [gerando, setGerando] = useState(false)
+  const [salvandoFatura, setSalvandoFatura] = useState(false)
   const [notasFatura, setNotasFatura] = useState<Record<string, NfseLista>>({})
   const [nfseEmitir, setNfseEmitir] = useState<Fatura | null>(null)
   const [nfseEmitindo, setNfseEmitindo] = useState(false)
@@ -207,6 +210,8 @@ export default function FaturasPage() {
   }
 
   const generateInvoices = async () => {
+    if (gerando) return
+    setGerando(true)
     try {
       const [year, month] = selectedMonth.split('-')
       let count = 0
@@ -245,6 +250,8 @@ export default function FaturasPage() {
     } catch (error) {
       console.error('Erro ao gerar faturas:', error)
       showNotification('Erro ao gerar faturas')
+    } finally {
+      setGerando(false)
     }
   }
 
@@ -323,11 +330,14 @@ export default function FaturasPage() {
   }
 
   const handleUpdateFatura = async () => {
-    if (!editingFatura) return
+    if (!editingFatura || salvandoFatura) return
+    setSalvandoFatura(true)
 
     try {
       await faturaService.update(editingFatura.id, {
         ...editingFatura,
+        // vencimento alterado: em aberto volta a pendente/atrasado conforme a nova data
+        status: statusPorVencimento(editingFatura.data_vencimento, editingFatura.status),
         data_pagamento: editingFatura.status === 'pago' ? (editingFatura.data_pagamento || hojeSaoPaulo()) : null
       })
       await loadData()
@@ -337,6 +347,8 @@ export default function FaturasPage() {
     } catch (error) {
       console.error('Erro ao atualizar fatura:', error)
       showNotification('Erro ao atualizar fatura')
+    } finally {
+      setSalvandoFatura(false)
     }
   }
 
@@ -368,9 +380,12 @@ export default function FaturasPage() {
       showNotification('Informe um valor válido')
       return
     }
+    if (salvandoFatura) return
+    setSalvandoFatura(true)
     try {
       await faturaService.create({
         ...newFatura,
+        status: statusPorVencimento(newFatura.data_vencimento!, newFatura.status!),
         data_pagamento: newFatura.status === 'pago' ? (newFatura.data_pagamento || hojeSaoPaulo()) : null
       })
       await loadData()
@@ -391,6 +406,8 @@ export default function FaturasPage() {
     } catch (error) {
       console.error('Erro ao criar fatura:', error)
       showNotification('Erro ao criar fatura')
+    } finally {
+      setSalvandoFatura(false)
     }
   }
 
@@ -509,9 +526,10 @@ export default function FaturasPage() {
             </button>
             <button
               onClick={generateInvoices}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors"
+              disabled={gerando}
+              className="bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors"
             >
-              🔄 Gerar Faturas
+              {gerando ? '⏳ Gerando...' : '🔄 Gerar Faturas'}
             </button>
             <button
               onClick={handleBatchSendToday}
@@ -949,9 +967,10 @@ export default function FaturasPage() {
               </button>
               <button
                 onClick={handleCreateFatura}
-                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                disabled={salvandoFatura}
+                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-primary-300 transition-colors"
               >
-                Criar Fatura
+                {salvandoFatura ? 'Salvando...' : 'Criar Fatura'}
               </button>
             </div>
           </div>
@@ -1052,9 +1071,10 @@ export default function FaturasPage() {
               </button>
               <button
                 onClick={handleUpdateFatura}
-                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                disabled={salvandoFatura}
+                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-primary-300 transition-colors"
               >
-                Salvar Alterações
+                {salvandoFatura ? 'Salvando...' : 'Salvar Alterações'}
               </button>
             </div>
           </div>
