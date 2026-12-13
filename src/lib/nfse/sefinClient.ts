@@ -19,6 +19,12 @@ export const SEFIN_BASE_URL: Record<AmbienteNfse, string> = {
   producao_restrita: 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',
 }
 
+/** ADN (Ambiente de Dados Nacional): parametrização municipal (convênio, alíquotas). */
+export const ADN_BASE_URL: Record<AmbienteNfse, string> = {
+  producao: 'https://adn.nfse.gov.br',
+  producao_restrita: 'https://adn.producaorestrita.nfse.gov.br',
+}
+
 const TIMEOUT_PADRAO_MS = 30_000
 
 export interface RespostaSefin<T = any> {
@@ -48,9 +54,10 @@ export async function requisicaoSefin<T = any>(
   metodo: 'GET' | 'POST' | 'HEAD',
   caminho: string,
   corpo?: unknown,
-  timeoutMs = TIMEOUT_PADRAO_MS
+  timeoutMs = TIMEOUT_PADRAO_MS,
+  servidor: 'sefin' | 'adn' = 'sefin'
 ): Promise<RespostaSefin<T>> {
-  const url = new URL(SEFIN_BASE_URL[ambiente] + caminho)
+  const url = new URL((servidor === 'adn' ? ADN_BASE_URL : SEFIN_BASE_URL)[ambiente] + caminho)
   const payload = corpo === undefined ? undefined : JSON.stringify(corpo)
   const inicio = Date.now()
 
@@ -156,9 +163,13 @@ export async function enviarDps(ambiente: AmbienteNfse, cert: CertificadoA1, dps
   return { ...r, retorno, erros: r.ok ? [] : extrairErros(r.corpo) }
 }
 
-/** GET /dps/{id} — chave de acesso da NFS-e gerada a partir da DPS (reconciliação). */
+/**
+ * GET /dps/{id} — chave de acesso da NFS-e gerada a partir da DPS (reconciliação).
+ * A API espera os 42 dígitos SEM o prefixo "DPS" (E2400 se enviado com prefixo).
+ * 404 + E2404 = nenhuma NFS-e gerada para esta DPS.
+ */
 export async function consultarDps(ambiente: AmbienteNfse, cert: CertificadoA1, idDps: string) {
-  const r = await requisicaoSefin(ambiente, cert, 'GET', `/dps/${idDps}`)
+  const r = await requisicaoSefin(ambiente, cert, 'GET', `/dps/${idDps.replace(/^DPS/, '')}`)
   const chaveAcesso: string | undefined = r.ok ? campo(r.corpo, 'chaveAcesso') : undefined
   return { ...r, chaveAcesso }
 }
@@ -202,10 +213,21 @@ export function dadosDoXmlNfse(xml: string) {
 }
 
 /**
- * Teste de conectividade: consulta os parâmetros do convênio do município
- * (GET /parametros_municipais/{codigoMunicipio}/convenio). Valida ao mesmo
- * tempo a rede, o mTLS com o certificado e o convênio do município.
+ * Teste de conectividade em duas etapas:
+ *  1. ADN GET /parametrizacao/{cMun}/convenio — mTLS + convênio do município;
+ *  2. SEFIN GET /nfse/{chave inexistente} — o host de emissão responde JSON
+ *     (esperado 404 com erro E2401 "Chave de acesso não encontrada").
  */
-export function testarConexao(ambiente: AmbienteNfse, cert: CertificadoA1, codigoIbge: string) {
-  return requisicaoSefin(ambiente, cert, 'GET', `/parametros_municipais/${codigoIbge}/convenio`, undefined, 15_000)
+export async function testarConexao(ambiente: AmbienteNfse, cert: CertificadoA1, codigoIbge: string) {
+  const convenio = await requisicaoSefin(ambiente, cert, 'GET', `/parametrizacao/${codigoIbge}/convenio`, undefined, 15_000, 'adn')
+  const sefin = await requisicaoSefin(ambiente, cert, 'GET', `/nfse/${'0'.repeat(50)}`, undefined, 15_000)
+  const sefinOk = sefin.status === 404 && typeof sefin.corpo === 'object' && !!sefin.corpo
+  const params = convenio.ok && convenio.corpo && typeof convenio.corpo === 'object' ? campo(convenio.corpo, 'parametrosConvenio') : null
+  return {
+    convenio,
+    sefin,
+    sefinOk,
+    aderenteEmissorNacional: params ? Number(campo(params, 'aderenteEmissorNacional')) === 1 : null,
+    duracaoMs: convenio.duracaoMs + sefin.duracaoMs,
+  }
 }

@@ -140,7 +140,7 @@ export default function CertificadoCard({ certificado, onAtualizar }: Props) {
               Status HTTP: {diag.status ?? '-'} · Duração: {diag.duracaoMs} ms · Região: {diag.regiao ?? '-'}
               {diag.timeout ? ' · Tempo esgotado' : ''}
             </p>
-            {!diag.ok && diag.regiao?.startsWith('iad') && (
+            {!diag.ok && diag.regiao?.startsWith('iad') && (diag.timeout || diag.status === 401 || diag.status === 403 || diag.status == null) && (
               <p className="text-xs">
                 A Vercel está nos EUA; se a SEFIN bloquear IPs estrangeiros, mova as rotas /api/nfse para gru1.
               </p>

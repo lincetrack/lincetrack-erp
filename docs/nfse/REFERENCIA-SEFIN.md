@@ -21,14 +21,16 @@ O gov.br mantém **dois ambientes de produção em paralelo**:
 |---|---|
 | Produção | `https://sefin.nfse.gov.br/SefinNacional` ✅ (responde 403 sem certificado) |
 | Produção restrita | `https://sefin.producaorestrita.nfse.gov.br/SefinNacional` ✅ (responde 403 sem certificado) |
+| ADN produção / restrita | `https://adn.nfse.gov.br` / `https://adn.producaorestrita.nfse.gov.br` ✅ |
+
+Erros da Sefin vêm como `{"tipoAmbiente", "dataHoraProcessamento", "erro": {"codigo", "descricao"}}` ✅ (ex.: E2401 chave não encontrada). A Vercel (`iad1`, EUA) **acessa normalmente** (testado 13/12/2026).
 
 | Método | Caminho | Uso |
 |---|---|---|
-| GET | `/parametros_municipais/{cMun}/convenio` | Convênio do município. Usado no **Testar conexão** ✅ |
-| GET | `/parametros_municipais/{cMun}/{codigoServico}` | Alíquotas e regimes por subitem ✅ (pode sugerir a alíquota de ISS) |
+| GET | **ADN** `/parametrizacao/{cMun}/convenio` | Convênio do município. Usado no **Testar conexão** ✅ (testado: 200, Maringá aderente). **Não** está no host da Sefin (lá dá 404 HTML) |
 | POST | `/nfse` | Emissão **síncrona** a partir da DPS ✅. Corpo `{"dpsXmlGZipB64": "..."}` 🔎 |
 | GET | `/nfse/{chaveAcesso}` | Consulta NFS-e ✅ |
-| GET/HEAD | `/dps/{idDps}` | Chave de acesso a partir do Id da DPS (reconciliação) ✅ |
+| GET/HEAD | `/dps/{id}` | Chave de acesso a partir do Id da DPS ✅. **Sem o prefixo "DPS"** (42 dígitos; com prefixo → E2400). Não gerada → 404 E2404 |
 | POST | `/nfse/{chaveAcesso}/eventos` | Registro de evento (cancelamento) ✅ |
 | GET | `/nfse/{chave}/eventos[/{tipo}[/{seq}]]` | Consulta eventos ✅ |
 
