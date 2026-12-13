@@ -84,6 +84,7 @@ describe('assinatura', () => {
   it('assina a DPS e a assinatura confere', () => {
     const { xml } = montarDps(dadosExemplo())
     const assinado = assinarXml(xml, 'infDPS', cert)
+    expect(assinado.startsWith('<?xml version="1.0" encoding="UTF-8"?><DPS ')).toBe(true)
     expect(assinado).toMatch(/<\/infDPS><Signature xmlns="http:\/\/www\.w3\.org\/2000\/09\/xmldsig#">/)
     expect(assinado).toMatch(/<Reference URI="#DPS\d{42}">/)
     expect(assinado).toContain('<X509Certificate>')
