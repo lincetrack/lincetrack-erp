@@ -77,6 +77,13 @@ function validarPut(body: any): { campos: Record<string, any>; erro?: string } {
     }
     campos.proximo_numero_dps = n
   }
+  if (body.proximo_numero_dps_producao !== undefined) {
+    const n = Number(body.proximo_numero_dps_producao)
+    if (!Number.isSafeInteger(n) || n < 1 || String(n).length > 15) {
+      return { campos, erro: 'Próximo número da DPS de produção inválido.' }
+    }
+    campos.proximo_numero_dps_producao = n
+  }
   if (body.servico_padrao_id !== undefined) campos.servico_padrao_id = body.servico_padrao_id || null
   if (body.competencia_base !== undefined) {
     if (!['vencimento', 'pagamento'].includes(body.competencia_base)) {
@@ -105,11 +112,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { campos, erro } = validarPut(req.body || {})
       if (erro) return res.status(400).json({ error: erro })
       if (Object.keys(campos).length) {
-        // Não deixar o número da DPS voltar para trás de uma nota já registrada
-        if (campos.proximo_numero_dps !== undefined) {
+        // Não deixar o número da DPS voltar para trás de uma nota já registrada (cada ambiente tem o seu contador)
+        const contadores: [string, 'producao_restrita' | 'producao', string][] = [
+          ['proximo_numero_dps', 'producao_restrita', 'homologação'],
+          ['proximo_numero_dps_producao', 'producao', 'produção'],
+        ]
+        for (const [campo, ambiente, nome] of contadores) {
+          if (campos[campo] === undefined) continue
           const atual = await carregarConfigFiscal()
           const serie = campos.serie_dps ?? atual.config.serie_dps
-          const ambiente = campos.ambiente ?? atual.config.ambiente
           const { data: ultima } = await dbFiscal()
             .from('nfses')
             .select('numero_dps')
@@ -118,9 +129,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             .order('numero_dps', { ascending: false })
             .limit(1)
             .maybeSingle()
-          if (ultima && campos.proximo_numero_dps <= Number(ultima.numero_dps)) {
+          if (ultima && campos[campo] <= Number(ultima.numero_dps)) {
             return res.status(400).json({
-              error: `Já existe DPS nº ${ultima.numero_dps} nesta série. O próximo número deve ser maior.`,
+              error: `Já existe DPS nº ${ultima.numero_dps} na série ${serie} em ${nome}. O próximo número deve ser maior.`,
             })
           }
         }
