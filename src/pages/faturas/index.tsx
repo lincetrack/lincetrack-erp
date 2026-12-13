@@ -148,7 +148,7 @@ export default function FaturasPage() {
   }
 
   const handleBatchSendToday = async () => {
-    if (!confirm('Disparar cobranças para todas as faturas com vencimento hoje? O envio será feito com intervalos de 22-30s entre cada cliente.')) return
+    if (!confirm('Disparar cobranças para todas as faturas com vencimento hoje? Para proteger o número de WhatsApp, o envio é feito com intervalos aleatórios de 30 a 60 s entre cada cliente. Mantenha esta página aberta até terminar.')) return
 
     setBatchSending(true)
     setBatchProgress(null)
@@ -175,11 +175,19 @@ export default function FaturasPage() {
         setBatchProgress({ ...progress })
 
         try {
-          const sendRes = await apiFetch('/api/whatsapp/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ faturaId: pendentes[i].id, tipo: 'cobranca' }),
-          })
+          const enviar = () =>
+            apiFetch('/api/whatsapp/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ faturaId: pendentes[i].id, tipo: 'cobranca' }),
+            })
+          let sendRes = await enviar()
+          // 429: outro envio (ex.: automação) acabou de sair — espera o indicado e tenta de novo uma vez
+          if (sendRes.status === 429) {
+            const espera = Number(sendRes.headers.get('Retry-After') || 20) + 5
+            await new Promise(resolve => setTimeout(resolve, espera * 1000))
+            sendRes = await enviar()
+          }
 
           if (sendRes.ok) {
             progress.sent++
@@ -192,9 +200,9 @@ export default function FaturasPage() {
 
         setBatchProgress({ ...progress })
 
-        // Intervalo aleatório de 22-30s entre cada cliente
+        // Intervalo aleatório de 30-60 s entre cada cliente (ritmo humano, proteção do número)
         if (i < pendentes.length - 1) {
-          const delay = Math.floor(Math.random() * 9000) + 22000
+          const delay = Math.floor(Math.random() * 30001) + 30000
           await new Promise(resolve => setTimeout(resolve, delay))
         }
       }

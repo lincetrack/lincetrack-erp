@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireUser } from '@/lib/apiAuth'
-import { supabaseAdmin, hojeBrasil, janelasDoDia, regraDaConfig } from '@/lib/cobranca'
+import { supabaseAdmin, hojeBrasil, janelasDoDia, regraDaConfig, limiteDiarioDaConfig } from '@/lib/cobranca'
 
 /** Limite do parâmetro "enviar cobrança N dias antes do vencimento". */
 const MAX_DIAS_ANTES = 15
@@ -12,7 +12,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   res.setHeader('Cache-Control', 'no-store')
 
   if (req.method === 'PUT') {
-    const { ativo, dias_antes_cobranca } = req.body as { ativo?: boolean; dias_antes_cobranca?: number }
+    const { ativo, dias_antes_cobranca, limite_diario } = req.body as {
+      ativo?: boolean
+      dias_antes_cobranca?: number
+      limite_diario?: number
+    }
     const campos: Record<string, unknown> = {}
     if (ativo !== undefined) {
       if (typeof ativo !== 'boolean') return res.status(400).json({ error: 'Informe ativo (true/false)' })
@@ -25,6 +29,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
       campos.dias_antes_cobranca = n
     }
+    if (limite_diario !== undefined) {
+      const n = Number(limite_diario)
+      if (!Number.isInteger(n) || n < 1 || n > 1000) return res.status(400).json({ error: 'Limite diário: de 1 a 1000 clientes.' })
+      campos.limite_diario = n
+    }
     if (!Object.keys(campos).length) return res.status(400).json({ error: 'Nada para salvar' })
 
     const { error } = await supabaseAdmin
@@ -32,9 +41,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       .update({ ...campos, updated_at: new Date().toISOString() })
       .eq('id', 1)
     if (error) {
-      const semColuna = /dias_antes_cobranca/.test(error.message)
-      return res.status(semColuna ? 400 : 500).json({
-        error: semColuna ? 'Rode a migration supabase-migration-cobranca-antecipada.sql no Supabase.' : error.message,
+      const migration = /limite_diario/.test(error.message)
+        ? 'supabase-migration-whatsapp-limite-diario.sql'
+        : /dias_antes_cobranca/.test(error.message)
+          ? 'supabase-migration-cobranca-antecipada.sql'
+          : null
+      return res.status(migration ? 400 : 500).json({
+        error: migration ? `Rode a migration ${migration} no Supabase.` : error.message,
       })
     }
   } else if (req.method !== 'GET') {
@@ -87,6 +100,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     dias_antes_cobranca: regra.diasAntes,
     /** false enquanto a migration supabase-migration-cobranca-antecipada.sql não rodar */
     antecipadaDisponivel: 'dias_antes_cobranca' in config,
+    limite_diario: limiteDiarioDaConfig(config),
+    /** false enquanto a migration supabase-migration-whatsapp-limite-diario.sql não rodar */
+    limiteDisponivel: 'limite_diario' in config,
     updated_at: config.updated_at,
     hoje,
     domingo: !janelas,
