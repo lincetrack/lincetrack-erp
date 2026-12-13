@@ -97,7 +97,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     let query = supabaseAdmin
       .from('faturas')
-      .select('id, cliente_id, cliente_nome, valor, data_vencimento, status, ' + etapa.colunaTentativas)
+      .select('id, numero_fatura, cliente_id, cliente_nome, valor, data_vencimento, status, ' + etapa.colunaTentativas)
       .in('data_vencimento', vencimentos)
       .in('status', STATUS_EM_ABERTO)
       .is(etapa.colunaEm, null)
