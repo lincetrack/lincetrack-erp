@@ -39,22 +39,23 @@ export interface PixMensagem {
 }
 
 const blocoPix = (pix?: PixMensagem): string => {
+  const chave = '*CHAVE PIX CNPJ: 63.061.943/0001-44*';
   if (!pix) {
-    return `Para facilitar, estou enviando o nosso pix.
+    return `Para facilitar, estou enviando a nossa chave Pix.
 
-*CHAVE PIX CNPJ: 63.061.943/0001-44*`;
+${chave}`;
   }
-  const comoPagar = 'É só copiar e colar no app do seu banco, na opção *Pix Copia e Cola* — o valor já vem preenchido.';
   if (pix.modo === 'proxima') {
-    return `Para facilitar, na próxima mensagem envio o *Pix Copia e Cola* desta mensalidade. ${comoPagar}
+    return `Para facilitar, estou enviando a nossa chave Pix e, logo abaixo, o *Pix Copia e Cola* já com o valor desta mensalidade.
 
-Se preferir, nossa chave Pix CNPJ: 63.061.943/0001-44`;
+${chave}`;
   }
-  return `Para facilitar, segue o *Pix Copia e Cola* desta mensalidade. ${comoPagar}
+  return `Para facilitar, estou enviando a nossa chave Pix e o *Pix Copia e Cola* já com o valor desta mensalidade.
 
-${pix.copiaECola}
+${chave}
 
-Se preferir, nossa chave Pix CNPJ: 63.061.943/0001-44`;
+*Pix Copia e Cola:*
+${pix.copiaECola}`;
 };
 
 export const generateWhatsappLink = (
