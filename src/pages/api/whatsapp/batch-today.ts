@@ -67,9 +67,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       results.errors.push(`${fatura.cliente_nome}: ${result.error}`)
     }
 
-    // 3 segundos entre envios para evitar bloqueio
+    // Intervalo aleatório de 22 a 30 segundos entre cada cliente
     if (i < faturas.length - 1) {
-      await sleep(3000)
+      const delay = Math.floor(Math.random() * 9000) + 22000
+      await sleep(delay)
     }
   }
 
