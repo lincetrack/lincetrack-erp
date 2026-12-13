@@ -201,5 +201,12 @@
   "@xmldom/xmldom": "^0.9.12",
   "qrcode": "^1.5.4",
   "vitest": "^3.2.7"
+ },
+ "documentation": {
+  "CLAUDE.md": "project guide",
+  "INDEX.md": "detailed KB",
+  "README.md": "setup",
+  "VALIDACAO-DATABASE.md": "DB checklist",
+  "docs/nfse/": "NFS-e requisitos, design, workflow, REFERENCIA-SEFIN, XSDs"
  }
 }

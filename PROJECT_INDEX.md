@@ -47,6 +47,10 @@ supabase-*.sql  schema + migrations (incl. nfse, nfse-whatsapp) + pg_cron job
 - `next.config.js`, `tsconfig.json` (`@/*`→`src/*`), `vitest.config.ts`, `tailwind.config.ts`, `.eslintrc.json`, `vercel.json`
 - Env: SUPABASE URL/ANON/SERVICE_ROLE, `CRON_SECRET`, `ZAPI_CHANNEL_ID`, `ZAPI_TOKEN`, `WHATSAPP_TEST_NUMBER`, `NFSE_CERT_ENCRYPTION_KEY`, optional `NFSE_ASSINATURA=sha256`
 
+## 📚 Documentation
+- `CLAUDE.md` project guide · `INDEX.md` detailed KB · `README.md` setup · `VALIDACAO-DATABASE.md` DB checklist
+- `docs/nfse/`: REQUISITOS, DESIGN, WORKFLOW (phases), REFERENCIA-SEFIN (API + homologation findings), `xsd/` official schemas
+
 ## 🧪 Tests (vitest, 26)
 - `lib/nfse/dps.test.ts` (14) · `certificado.test.ts` (5) · `danfse.test.ts` (3) · `utils/documento.test.ts` (4)
 - XSD check: `NFSE_GERAR_AMOSTRAS=<dir> npm test` then `python scripts/validar-xsd.py <dir>`
