@@ -1,5 +1,5 @@
 import type { AmbienteNfse } from '@/types'
-import { NAMESPACE_NFSE, VERSAO_APLICATIVO, VERSAO_LEIAUTE, dataHoraBrasilia, texto } from './dps'
+import { NAMESPACE_NFSE, VERSAO_APLICATIVO, VersaoLeiaute, dataHoraBrasilia, texto, versaoLeiaute } from './dps'
 
 /**
  * Pedido de Registro de Evento — Cancelamento de NFS-e (e101101), leiaute 1.02.
@@ -21,6 +21,8 @@ export interface DadosCancelamento {
   chaveAcesso: string
   codigoMotivo: CodigoMotivoCancelamento
   justificativa: string
+  /** Leiaute; padrão = o do ambiente. */
+  versao?: VersaoLeiaute
 }
 
 export function montarPedidoCancelamento(d: DadosCancelamento): { id: string; xml: string } {
@@ -33,7 +35,7 @@ export function montarPedidoCancelamento(d: DadosCancelamento): { id: string; xm
 
   const id = `PRE${d.chaveAcesso}101101`
   const xml =
-    `<pedRegEvento xmlns="${NAMESPACE_NFSE}" versao="${VERSAO_LEIAUTE}">` +
+    `<pedRegEvento xmlns="${NAMESPACE_NFSE}" versao="${d.versao ?? versaoLeiaute(d.ambiente)}">` +
     `<infPedReg Id="${id}">` +
     `<tpAmb>${d.ambiente === 'producao' ? 1 : 2}</tpAmb>` +
     `<verAplic>${VERSAO_APLICATIVO}</verAplic>` +

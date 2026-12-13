@@ -190,7 +190,41 @@ if (process.env.NFSE_GERAR_AMOSTRAS) {
     justificativa: 'Erro no valor informado na nota',
   })
   fs.writeFileSync(`${dir}/cancelamento.xml`, assinarXml(ev.xml, 'infPedReg', cert))
+
+  // Leiaute 1.01 (produção): validar com `python scripts/validar-xsd.py <dir>/v1.01 v1.01`
+  fs.mkdirSync(`${dir}/v1.01`, { recursive: true })
+  fs.writeFileSync(`${dir}/v1.01/dps.xml`, assinarXml(montarDps(dadosExemplo({ ambiente: 'producao' })).xml, 'infDPS', cert))
+  const ev101 = montarPedidoCancelamento({
+    ambiente: 'producao',
+    dhEvento: new Date(),
+    cnpjAutor: '63061943000144',
+    chaveAcesso: '4'.repeat(50),
+    codigoMotivo: 1,
+    justificativa: 'Erro no valor informado na nota',
+  })
+  fs.writeFileSync(`${dir}/v1.01/cancelamento.xml`, assinarXml(ev101.xml, 'infPedReg', cert))
 }
+
+describe('leiaute por ambiente', () => {
+  it('produção usa 1.01 (sem finNFSe/indDest, cNBS depois de xDescServ); restrita usa 1.02', async () => {
+    const { erroDeVersao, versaoLeiaute } = await import('./dps')
+    expect(versaoLeiaute('producao')).toBe('1.01')
+    expect(versaoLeiaute('producao_restrita')).toBe('1.02')
+    const p = montarDps(dadosExemplo({ ambiente: 'producao' })).xml
+    expect(p).toContain('versao="1.01"')
+    expect(p).not.toContain('<finNFSe>')
+    expect(p).not.toContain('<indDest>')
+    expect(p.indexOf('<cNBS>')).toBeGreaterThan(p.indexOf('</xDescServ>'))
+    const r = montarDps(dadosExemplo({ ambiente: 'producao_restrita' })).xml
+    expect(r).toContain('versao="1.02"')
+    expect(r).toContain('<finNFSe>0</finNFSe>')
+    expect(r.indexOf('<cNBS>')).toBeLessThan(r.indexOf('<xDescServ>'))
+    expect(montarDps(dadosExemplo({ ambiente: 'producao', versao: '1.02' })).xml).toContain('versao="1.02"')
+    const complemento = "The 'versao' attribute is invalid - The value '1.02' is invalid according to its datatype 'TVerNFSe'"
+    expect(erroDeVersao([{ codigo: 'E1235', descricao: 'Falha no esquema XML do DF-e.', complemento }])).toBe(true)
+    expect(erroDeVersao([{ codigo: 'E1235', descricao: 'Falha no esquema XML do DF-e.', complemento: 'cMun inválido' }])).toBe(false)
+  })
+})
 
 describe('modeloDescricaoNota', () => {
   it('usa a descrição do serviço com prioridade e acrescenta competência/fatura quando não tem variáveis', async () => {
