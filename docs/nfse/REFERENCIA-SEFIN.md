@@ -1,0 +1,58 @@
+# Referência técnica: API SEFIN Nacional (Fase 0)
+
+> Levantado em 2026-12-13. Fontes: Manual dos Contribuintes, Emissor Público Nacional API v1.0 (17/03/2025),
+> XSDs oficiais em [`xsd/`](./xsd) e índice de documentação técnica do gov.br/nfse.
+> ✅ = confirmado em documento oficial · 🔎 = fonte secundária ou inferência, validar em homologação.
+
+## Versões de leiaute
+
+O gov.br mantém **dois ambientes de produção em paralelo**:
+
+| Leiaute | Base Sefin | XSD |
+|---|---|---|
+| **1.01** (NT004 + NT007) | `https://sefin.nfse.gov.br/SefinNacional` | [`xsd/v1.01`](./xsd/v1.01) (pacote 2026-02-09) |
+| 1.02 (NT009) | `https://sefin.nfse.gov.br/v2` 🔎 | [`xsd/v1.02`](./xsd/v1.02) (pacote 2026-12-08) |
+
+**Decisão:** começar pela **v1.01**, que é estável e tem mais material de referência. A v1.02 saiu há 5 dias. O módulo `dps.ts` fica preparado para trocar de versão depois.
+
+## Endpoints
+
+| Ambiente | Base |
+|---|---|
+| Produção | `https://sefin.nfse.gov.br/SefinNacional` ✅ (responde 403 sem certificado) |
+| Produção restrita | `https://sefin.producaorestrita.nfse.gov.br/SefinNacional` ✅ (responde 403 sem certificado) |
+
+| Método | Caminho | Uso |
+|---|---|---|
+| GET | `/parametros_municipais/{cMun}/convenio` | Convênio do município. Usado no **Testar conexão** ✅ |
+| GET | `/parametros_municipais/{cMun}/{codigoServico}` | Alíquotas e regimes por subitem ✅ (pode sugerir a alíquota de ISS) |
+| POST | `/nfse` | Emissão **síncrona** a partir da DPS ✅. Corpo `{"dpsXmlGZipB64": "..."}` 🔎 |
+| GET | `/nfse/{chaveAcesso}` | Consulta NFS-e ✅ |
+| GET/HEAD | `/dps/{idDps}` | Chave de acesso a partir do Id da DPS (reconciliação) ✅ |
+| POST | `/nfse/{chaveAcesso}/eventos` | Registro de evento (cancelamento) ✅ |
+| GET | `/nfse/{chave}/eventos[/{tipo}[/{seq}]]` | Consulta eventos ✅ |
+
+**Autenticação:** mTLS com o certificado ICP-Brasil do prestador. Mensagens em JSON e documentos (DPS, evento) em XML assinado ✅. A DPS vai compactada com GZip e codificada em Base64 🔎.
+
+**Substituição:** uma DPS que informa `chNFSeRej`/chave substituída gera automaticamente o cancelamento por substituição ✅.
+
+## DPS: regras confirmadas no XSD v1.01
+
+- **Id** (`infDPS@Id`, 45 posições) = `"DPS"` + cMun(7) + tipo de inscrição(1) + inscrição(14, CPF completado com zeros à esquerda) + série(5) + nDPS(15) ✅
+- **série:** até 5 dígitos (`^0{0,4}\d{1,5}$`) ✅
+- **nDPS:** 1 a 15 dígitos, sem zero à esquerda (`[1-9][0-9]{0,14}`) ✅
+- Ordem de `infDPS`: `tpAmb, dhEmi, verAplic, serie, nDPS, dCompet, tpEmit, [cMotivoEmisTI], [chNFSeRej], cLocEmi, …` ✅
+- **Tomador** (`TCInfoPessoa`): CPF **ou** CNPJ (choice), `xNome` obrigatório. **`end`, `fone` e `email` são opcionais** ✅. Tomador CPF sem endereço é aceito pelo schema (P6 resolvida no XSD; confirmar as regras de negócio na homologação).
+- **Regime** (`TCRegTrib`): `opSimpNac` (obrigatório), `regApTribSN` (opcional), `regEspTrib` (obrigatório) ✅
+- **Tributos municipais** (`TCTribMunicipal`): `tribISSQN`, `tpRetISSQN` obrigatórios; `pAliq` opcional ✅
+- **Total de tributos** (`TCTribTotal`, choice): `vTotTrib` | `pTotTrib`(Fed/Est/Mun) | `indTotTrib` | **`pTotTribSN`** ✅. Para o Simples, o natural é `pTotTribSN` = alíquota efetiva do SN (campo configurável `aliquota_simples_nacional`).
+
+## Pendências que seguem para a Fase 2/3
+
+| # | Tema | Situação |
+|---|---|---|
+| P4 | Série para aplicativo próprio × emissor web | Sem regra de faixa encontrada no XSD/manual. Usar **série distinta** da usada no emissor web e conferir na homologação |
+| P5 | DANFSe | Não há endpoint de DANFSe no manual da Sefin. Gerar localmente (Fase 4); checar o manual do ADN v1.1 |
+| — | Algoritmo de assinatura (SHA1 × SHA256, C14N) | Ler o Anexo I (xlsx) e conferir com uma DPS aceita na homologação |
+| — | Códigos de motivo do cancelamento (e101101) | Anexo II (xlsx, v1.01) baixado. Extrair na Fase 2 |
+| P7 | Z-API Omni: envio de documento | Não documentado publicamente para a API Omni. A API clássica usa `send-document/pdf`. Testar na Fase 4 |
