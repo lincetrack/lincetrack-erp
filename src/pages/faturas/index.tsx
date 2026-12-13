@@ -4,7 +4,7 @@ import { apiFetch } from '@/lib/apiFetch'
 import { pixDaFatura } from '@/lib/pix'
 import InvoiceModal from '@/components/Faturas/InvoiceModal'
 import { Fatura, Cliente } from '@/types'
-import { formatCurrency, formatDate, generateWhatsappLink } from '@/utils/formatters'
+import { formatCurrency, formatDate, generateWhatsappLink, hojeSaoPaulo } from '@/utils/formatters'
 import { faturaService } from '@/services/faturaService'
 import { clienteService } from '@/services/clienteService'
 
@@ -35,6 +35,8 @@ export default function FaturasPage() {
     enviado_whatsapp: false,
     observacoes: ''
   })
+  const [pagamentoFatura, setPagamentoFatura] = useState<Fatura | null>(null)
+  const [pagamentoData, setPagamentoData] = useState('')
   const [notification, setNotification] = useState<string | null>(null)
   const [notificationType, setNotificationType] = useState<'success' | 'error'>('success')
   const [loading, setLoading] = useState(true)
@@ -210,14 +212,40 @@ export default function FaturasPage() {
     }
   }
 
-  const toggleStatus = async (id: string) => {
+  // Pagamento: pago -> pergunta a data; demais -> volta para pendente
+  const handleStatusClick = async (fatura: Fatura) => {
+    if (fatura.status === 'pago') {
+      try {
+        await faturaService.marcarPendente(fatura.id)
+        await loadData()
+        showNotification('Fatura voltou para pendente.')
+      } catch (error) {
+        console.error('Erro ao atualizar status:', error)
+        showNotification(
+          error instanceof Error && error.message ? error.message : 'Erro ao atualizar status',
+          'error'
+        )
+      }
+      return
+    }
+    setPagamentoData(hojeSaoPaulo())
+    setPagamentoFatura(fatura)
+  }
+
+  const confirmarPagamento = async () => {
+    if (!pagamentoFatura) return
+    if (!pagamentoData) {
+      showNotification('Informe a data do pagamento', 'error')
+      return
+    }
     try {
-      await faturaService.toggleStatus(id)
+      await faturaService.marcarPago(pagamentoFatura.id, pagamentoData)
+      setPagamentoFatura(null)
       await loadData()
-      showNotification('Status atualizado!')
+      showNotification('Pagamento registrado!')
     } catch (error) {
-      console.error('Erro ao atualizar status:', error)
-      showNotification('Erro ao atualizar status')
+      console.error('Erro ao registrar pagamento:', error)
+      showNotification('Erro ao registrar pagamento', 'error')
     }
   }
 
@@ -262,7 +290,10 @@ export default function FaturasPage() {
     if (!editingFatura) return
 
     try {
-      await faturaService.update(editingFatura.id, editingFatura)
+      await faturaService.update(editingFatura.id, {
+        ...editingFatura,
+        data_pagamento: editingFatura.status === 'pago' ? (editingFatura.data_pagamento || hojeSaoPaulo()) : null
+      })
       await loadData()
       setShowEditModal(false)
       setEditingFatura(null)
@@ -302,7 +333,10 @@ export default function FaturasPage() {
       return
     }
     try {
-      await faturaService.create(newFatura)
+      await faturaService.create({
+        ...newFatura,
+        data_pagamento: newFatura.status === 'pago' ? (newFatura.data_pagamento || hojeSaoPaulo()) : null
+      })
       await loadData()
       setShowNewModal(false)
       setNewFatura({
@@ -605,7 +639,7 @@ export default function FaturasPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <button
-                          onClick={() => toggleStatus(fatura.id)}
+                          onClick={() => handleStatusClick(fatura)}
                           className={`px-3 py-1 rounded-full text-xs font-bold border-2 transition-colors ${
                             fatura.status === 'pago'
                               ? 'border-green-500 text-green-600 bg-green-50 hover:bg-green-100'
@@ -613,10 +647,13 @@ export default function FaturasPage() {
                               ? 'border-red-500 text-red-600 bg-red-50 hover:bg-red-100'
                               : 'border-yellow-500 text-yellow-600 bg-yellow-50 hover:bg-yellow-100'
                           }`}
-                          title={fatura.status === 'atrasado' ? 'Clique para marcar como pago' : undefined}
+                          title={fatura.status === 'pago' ? 'Clique para voltar para pendente' : 'Clique para marcar como pago'}
                         >
                           {fatura.status === 'pago' ? '✓ PAGO' : fatura.status === 'atrasado' ? '⚠ ATRASADO' : '⏱ PENDENTE'}
                         </button>
+                        {fatura.status === 'pago' && fatura.data_pagamento && (
+                          <div className="text-xs text-gray-500 mt-1">{formatDate(fatura.data_pagamento)}</div>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center print:hidden">
                         {fatura.enviado_whatsapp ? (
@@ -944,6 +981,39 @@ export default function FaturasPage() {
                 className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
               >
                 Salvar Alterações
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pagamentoFatura && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Registrar pagamento</h3>
+            <p className="text-sm text-gray-600 mb-4">{pagamentoFatura.cliente_nome}</p>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Data do pagamento *
+            </label>
+            <input
+              type="date"
+              required
+              value={pagamentoData}
+              onChange={(e) => setPagamentoData(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setPagamentoFatura(null)}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmarPagamento}
+                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+              >
+                Confirmar
               </button>
             </div>
           </div>

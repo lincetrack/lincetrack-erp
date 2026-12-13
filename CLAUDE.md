@@ -39,6 +39,7 @@ lincetrack-erp/
 | Propostas Comerciais | Completo | `/propostas` |
 | Aniversariantes | Completo | `/aniversariantes` |
 | Relatórios | Completo | `/relatorios` |
+| NFS-e (Padrão Nacional) | Em desenvolvimento — ver `docs/nfse/` | `/configuracoes/fiscal` |
 | Autenticação | Completo | `/login` |
 | Vendas | Stub | `/vendas` |
 | Produtos | Stub | `/produtos` |
@@ -104,7 +105,15 @@ RLS (Row Level Security) habilitado em todas as tabelas. Acesso apenas para usu�
 ```env
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=        # rotas /api (cobrança, NFS-e)
+NFSE_CERT_ENCRYPTION_KEY=         # 32 bytes em base64 — cifra o certificado A1 no banco
 ```
+
+Gerar a chave: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+**Se essa chave mudar, o certificado salvo deixa de abrir** (basta reenviar o .pfx).
+
+### NFS-e
+Módulo fiscal só no servidor em `src/lib/nfse/` (certificado A1, cliente mTLS da SEFIN Nacional). Documentação: `docs/nfse/` (requisitos, design, plano, referência da API e XSDs oficiais). Migration: `supabase-migration-nfse.sql`.
 
 ---
 

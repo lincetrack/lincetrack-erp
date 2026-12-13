@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Cliente, Veiculo } from '@/types'
+import { useViaCep } from '@/hooks/useViaCep'
+import { CamposEnderecoNfse, AvisoDocumento } from './CamposEnderecoNfse'
 
 interface ClienteFormModalProps {
   isOpen: boolean
@@ -28,6 +30,7 @@ export default function ClienteFormModal({ isOpen, cliente, onClose, onSave }: C
   })
 
   const [veiculos, setVeiculos] = useState<Veiculo[]>([])
+  const cep = useViaCep(formData, (patch) => setFormData((prev) => ({ ...prev, ...patch })))
 
   const estados = [
     'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA',
@@ -112,6 +115,9 @@ export default function ClienteFormModal({ isOpen, cliente, onClose, onSave }: C
       cidade: formData.cidade!,
       estado: formData.estado!,
       cep: formData.cep,
+      numero: formData.numero,
+      complemento: formData.complemento,
+      codigo_ibge: formData.codigo_ibge,
       valor_mensalidade: formData.valor_mensalidade!,
       dia_vencimento: formData.dia_vencimento!,
       login_plataforma: formData.login_plataforma,
@@ -153,15 +159,16 @@ export default function ClienteFormModal({ isOpen, cliente, onClose, onSave }: C
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  CNPJ *
+                  CPF/CNPJ *
                 </label>
                 <input
                   type="text"
                   value={formData.cnpj}
                   onChange={(e) => setFormData({ ...formData, cnpj: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="00.000.000/0000-00"
+                  placeholder="000.000.000-00 ou 00.000.000/0000-00"
                 />
+                <AvisoDocumento documento={formData.cnpj} />
               </div>
 
               <div>
@@ -239,7 +246,11 @@ export default function ClienteFormModal({ isOpen, cliente, onClose, onSave }: C
                 <input
                   type="text"
                   value={formData.cep}
-                  onChange={(e) => setFormData({ ...formData, cep: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, cep: e.target.value })
+                    cep.buscar(e.target.value)
+                  }}
+                  onBlur={(e) => cep.buscar(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   placeholder="00000-000"
                 />
@@ -271,6 +282,13 @@ export default function ClienteFormModal({ isOpen, cliente, onClose, onSave }: C
                   ))}
                 </select>
               </div>
+
+              <CamposEnderecoNfse
+                form={formData}
+                onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
+                mensagemCep={cep.mensagem}
+                buscandoCep={cep.buscando}
+              />
             </div>
           </div>
 
